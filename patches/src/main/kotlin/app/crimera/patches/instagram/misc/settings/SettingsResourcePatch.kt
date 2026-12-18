@@ -6,13 +6,16 @@
 
 package app.crimera.patches.instagram.misc.settings
 
-import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.packageMetadata
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.patch
 import app.morphe.util.ResourceGroup
 import app.morphe.util.copyResources
 import org.w3c.dom.Element
 
 val settingsResourcePatch =
-    resourcePatch(
+    patch(
         description = "Settings resource patch.",
     ) {
         execute {
@@ -43,7 +46,7 @@ val settingsResourcePatch =
                     it.createElement("intent").apply {
                         setAttribute("android:targetPackage", packageMetadata.packageName)
                         setAttribute("android:action", "android.intent.action.VIEW")
-                        setAttribute("android:targetClass", "com.instagram.modal.TransparentModalActivity")
+                        setAttribute("android:targetClass", "com.instagram.modal.ModalActivity")
                         appendChild(pikoExtra)
                         appendChild(launchTypeExtra)
                         appendChild(shortcutExtra)
@@ -68,6 +71,7 @@ val settingsResourcePatch =
                     "piko_settings_shortcut_foreground.xml",
                     "piko_ghost_icon.xml",
                 ),
+                ResourceGroup("color", "piko_settings_shortcut_gradient.xml"),
                 ResourceGroup(
                     "raw",
                     "piko_tabler_icons_license.txt",

@@ -10,10 +10,6 @@
     <string name="piko_enable_dev_options">Включить параметры разработчика</string>
     <string name="piko_enable_dev_options_desc">Разблокирует параметры разработчика при долгом нажатии на значок «Домой»</string>
     <string name="piko_directly_open_metaconfig">Открыть настройки MetaConfig напрямую</string>
-    <string name="piko_enable_emp_options">Включить служебные параметры</string>
-    <string name="piko_enable_emp_options_desc">Открывает все служебные параметры, используемые для тестирования</string>
-    <string name="piko_allow_user_network_certificate">Разрешить пользовательские сетевые сертификаты</string>
-    <string name="piko_allow_user_network_certificate_desc">Разрешает использование пользовательских сетевых сертификатов для тестирования безопасности</string>
     <string name="piko_export_dev_overrides">Экспорт замещений</string>
     <string name="piko_import_dev_overrides">Импорт замещений</string>
     <string name="piko_import_id_mapping">Импорт файлов сопоставления</string>
@@ -60,14 +56,14 @@
     <string name="piko_hide_reshare_button">Скрыть кнопку «Репост»</string>
     <string name="piko_hide_reels_follow_button_desc">Удаляет кнопку «Подписаться» из строки автора в Reels</string>
     <string name="piko_disable_video_autoplay">Отключить автозапуск видео</string>
+    <string name="piko_disable_double_tap_like_post">Отключить двойное нажатие для отметки «Нравится» на публикации</string>
+    <string name="piko_disable_double_tap_like_reel">Отключить двойное нажатие для отметки «Нравится» на Reels</string>
+    <string name="piko_disable_double_tap_like_comment">Отключить двойное нажатие для отметки «Нравится» на комментарии</string>
+    <string name="piko_disable_double_tap_like_message">Отключить двойное нажатие для отметки «Нравится» на сообщении</string>
     <string name="piko_disable_double_tap_to_like">Отключить двойное нажатие для отметки «Нравится»</string>
     <!-- Miscellaneous Section -->
-    <string name="piko_category_misc">Разное</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">Amoled</string>
-    <string name="piko_disable_analytics">Отключить аналитику</string>
-    <string name="piko_delete_analytics_cache">Очистить кэш аналитики</string>
-    <string name="piko_disable_analytics_desc">Блокирует аналитику, отправляемую на сервера Instagram/Facebook</string>
     <string name="piko_follow_back_indicator">Включить индикатор статуса дружбы</string>
     <string name="piko_follow_back_indicator_desc">Добавляет на страницу профиля метку «Подписан(а) на вас» и показывает подробную информацию о статусе дружбы при нажатии</string>
     <string name="piko_fbi_color_indicator">Включить цветной индикатор статуса дружбы</string>
@@ -91,8 +87,6 @@
     <string name="piko_copied">Скопировано</string>
     <string name="piko_more_profile_options">Дополнительные действия с профилем</string>
     <string name="piko_remove_empty_bottom_space">Убрать пустое пространство внизу</string>
-    <string name="piko_unlock_plus_benefits">Разблокировать возможности подписки «Плюс»</string>
-    <string name="piko_unlock_plus_benefits_desc">Разблокирует преимущества подписки «Plus», проверяемые локально. Используйте на свой страх и риск</string>
     <!-- DM Section -->
     <string name="piko_category_dm">Сообщения</string>
     <string name="piko_unlimited_replays">Сделать исчезающие медиа постоянными</string>
@@ -109,7 +103,6 @@
     <string name="piko_customise_story_timestamp">Настроить отметку времени истории</string>
     <string name="piko_customise_story_timestamp_desc">Настроить отображение времени публикации истории</string>
     <string name="piko_customise_story_ring_size">Настроить размер кольца истории</string>
-    <string name="piko_customise_story_ring_size_desc">Изменить размер кольца истории в процентах (по умолчанию: 100)</string>
     <string name="piko_disable_story_flipping">Отключить перелистывание историй</string>
     <string name="piko_disable_story_flipping_desc">Отключает автоматическое перелистывание к следующей истории</string>
     <string name="piko_loop_story">Зацикливать историю</string>
@@ -132,9 +125,6 @@
     <string name="piko_download_file_name_token_username">Имя пользователя</string>
     <string name="piko_download_file_name_token_media_id">ID медиафайла</string>
     <string name="piko_download_file_name_token_shortcode">Короткий код (Shortcode)</string>
-    <string name="piko_download_file_name_token_upload_date">Дата</string>
-    <string name="piko_download_file_name_token_upload_time">Время</string>
-    <string name="piko_download_file_name_token_type">Тип</string>
     <string name="piko_download_file_name_token_carousel_index">Карусель</string>
     <string name="piko_download_file_name_token_variant_suffix">Вариант</string>
     <string name="piko_download_current_media">Скачать текущее медиа</string>
@@ -207,7 +197,6 @@
     <string name="piko_ok">ОК</string>
     <string name="piko_reset">Сбросить</string>
     <string name="piko_cancel">Отмена</string>
-    <string name="piko_deleted">Удалено</string>
     <string name="piko_debug">Отладка Piko</string>
     <string name="piko_debug_desc">Добавляет отладочные (debug) действия к некоторым элементам для проверки</string>
     <string name="piko_export_experiment_list">Экспорт списка экспериментов</string>
@@ -309,9 +298,7 @@
     <string name="piko_user_type_unverified">Неподтвержденные пользователи</string>
     <string name="piko_user_type_verified">Подтвержденные пользователи</string>
     <string name="piko_filter_story_minimum_item_count">Мин. количество элементов в истории</string>
-    <string name="piko_filter_story_minimum_item_count_desc">Истории с менее чем X элементами будут скрыты (по умолч. 1)</string>
     <string name="piko_filter_story_maximum_item_count">Макс. количество элементов в истории</string>
-    <string name="piko_filter_story_maximum_item_count_desc">Истории с более чем X элементами будут скрыты (по умолч. 9999)</string>
     <!-- Save Instants -->
     <string name="piko_delete">Удалить</string>
     <!-- Save & view deleted (unsent) direct messages -->
@@ -347,4 +334,5 @@
     <string name="piko_media_like">лайк</string>
     <string name="piko_media_link">ссылка</string>
     <string name="piko_media_activity">активность</string>
+    <!-- Recommended flags -->
 </resources>

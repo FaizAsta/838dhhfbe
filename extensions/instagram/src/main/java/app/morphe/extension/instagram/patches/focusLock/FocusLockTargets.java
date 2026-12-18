@@ -79,7 +79,13 @@ public final class FocusLockTargets {
                 Settings.HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET,
                 "piko_hide_group_creation_button_on_sharesheet", null);
         add(targets, SettingsStatus.disableDoubleTapLike,
-                Settings.DISABLE_DOUBLE_TAP_LIKE, "piko_disable_double_tap_like", null);
+                Settings.DISABLE_DOUBLE_TAP_LIKE_POST, "piko_disable_double_tap_like_post", null);
+        add(targets, SettingsStatus.disableDoubleTapLike,
+                Settings.DISABLE_DOUBLE_TAP_LIKE_REEL, "piko_disable_double_tap_like_reel", null);
+        add(targets, SettingsStatus.disableDoubleTapLike,
+                Settings.DISABLE_DOUBLE_TAP_LIKE_COMMENT, "piko_disable_double_tap_like_comment", null);
+        add(targets, SettingsStatus.disableDoubleTapLike,
+                Settings.DISABLE_DOUBLE_TAP_LIKE_MESSAGE, "piko_disable_double_tap_like_message", null);
 
         return targets;
     }

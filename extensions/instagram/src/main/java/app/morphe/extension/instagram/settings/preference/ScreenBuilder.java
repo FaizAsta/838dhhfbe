@@ -13,19 +13,14 @@ import android.content.Context;
 import android.preference.PreferenceScreen;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
-import android.text.format.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.List;
-import java.util.Locale;
-
-import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
+import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 
-import app.morphe.extension.crimera.downloader.StorageUtils;
+
+import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.customise.font.FontStorage;
@@ -34,6 +29,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLockTargets;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.settings.preference.widgets.*;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.utils.Pref;
@@ -44,29 +40,11 @@ public class ScreenBuilder {
     private final Context context;
     private final PreferenceScreen screen;
     private final Helper helper;
-    private final List<DashboardRowPref.Tile> pendingTiles = new ArrayList<>();
-    private boolean dashboardLayout;
-    /** True while the search index is built: pages that hide rows behind buttons must then show every row. */
-    private boolean searchIndexing;
-    /** The row a search result leads to, so a page with buttons can open on the button that holds it. */
-    private String targetPreferenceKey;
 
     public ScreenBuilder(Context context, PreferenceScreen screen, Helper helper) {
         this.context = context;
         this.screen = screen;
         this.helper = helper;
-    }
-
-    /** Shows the root page as a dashboard of tiles. Leave off for search indexing. */
-    public ScreenBuilder dashboard(boolean enabled) {
-        this.dashboardLayout = enabled;
-        return this;
-    }
-
-    /** The key of the row the person is going to (from a search result), or null. */
-    public ScreenBuilder targetPreference(String preferenceKey) {
-        this.targetPreferenceKey = preferenceKey;
-        return this;
     }
 
     public void buildFragment(String fragmentName) {
@@ -82,8 +60,14 @@ public class ScreenBuilder {
             linksSection();
         } else if (Constants.PIKO_FRAGMENT_DISTRACTION_FREE.equals(fragmentName)) {
             distractionFreeSection();
-        } else if (Constants.PIKO_FRAGMENT_MISC.equals(fragmentName)) {
-            buildMiscSection();
+        } else if (Constants.PIKO_FRAGMENT_APPEARANCE.equals(fragmentName)) {
+            buildAppearanceSection();
+        } else if (Constants.PIKO_FRAGMENT_PROFILE.equals(fragmentName)) {
+            buildProfileSection();
+        } else if (Constants.PIKO_FRAGMENT_POSTS.equals(fragmentName)) {
+            buildPostsSection();
+        } else if (Constants.PIKO_FRAGMENT_REELS.equals(fragmentName)) {
+            buildReelsSection();
         } else if (Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA.equals(fragmentName)) {
             buildDownloadSection();
         } else if (Constants.PIKO_FRAGMENT_NAV_BTNS.equals(fragmentName)) {
@@ -98,8 +82,8 @@ public class ScreenBuilder {
             dmSection();
         } else if (Constants.PIKO_FRAGMENT_FILTER_CONTENT.equals(fragmentName)) {
             filterContentSection();
-        } else if (Constants.PIKO_FRAGMENT_REC_FLAGS.equals(fragmentName)) {
-            buildRecommendedFlagsSection();
+        } else if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
+            RecommendedFlagsScreen.build(context, screen, fragmentName, false, RecommendedFlags.getFlags(false));
         } else if (Constants.PIKO_FRAGMENT_FOCUS_LOCK.equals(fragmentName)) {
             buildFocusLockSection();
         } else if (Constants.PIKO_FRAGMENT_INSTANTS.equals(fragmentName)) {
@@ -109,10 +93,9 @@ public class ScreenBuilder {
         }
     }
 
-    public void buildFragmentForSearch(String fragmentName) {
-        searchIndexing = true;
-        if (Constants.PIKO_FRAGMENT_REC_FLAGS.equals(fragmentName)) {
-            buildRecommendedFlagsSection(false);
+    public void buildFragmentForSearch(String fragmentName, List<Flag> flags) {
+        if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
+            RecommendedFlagsScreen.build(context, screen, fragmentName, true, flags);
         } else {
             buildFragment(fragmentName);
         }
@@ -122,8 +105,6 @@ public class ScreenBuilder {
         addPreference(null, pref);
     }
 
-    // Adding preference category might be used in the future
-    // to segregate the preference inside the fragment
     private void addPreference(PreferenceCategory category, Preference pref) {
         if (category != null) {
             category.addPreference(pref);
@@ -164,40 +145,51 @@ public class ScreenBuilder {
     }
 
     public void buildFontSection() {
-        if (!(SettingsStatus.fontSection())) return;
+        if (SettingsStatus.customFont) {
+            // Written here rather than left to the preference framework, which persists only after
+            // this listener has run - FontStorage.useSystemFont() has to read the new value straight
+            // away, from load() on the next start up.
+            SwitchPref useSystemFont = new SwitchPref(context);
+            useSystemFont.setTitle(str("piko_use_system_font"));
+            useSystemFont.setSummary(str("piko_use_system_font_desc"));
+            useSystemFont.setKey(Settings.USE_SYSTEM_FONT.key);
+            useSystemFont.setPersistent(false);
+            useSystemFont.setChecked(FontStorage.useSystemFont());
+            useSystemFont.setOnPreferenceChangeListener((preference, newValue) -> {
+                FontStorage.setUseSystemFont(Boolean.TRUE.equals(newValue));
+                return true;
+            });
+            addPreference(useSystemFont);
 
-        // Written here rather than left to the preference framework, which persists only after
-        // this listener has run - FontStorage.useSystemFont() has to read the new value straight
-        // away, from load() on the next start up.
-        SwitchPref useSystemFont = new SwitchPref(context);
-        useSystemFont.setTitle(str("piko_use_system_font"));
-        useSystemFont.setSummary(str("piko_use_system_font_desc"));
-        useSystemFont.setKey(Settings.USE_SYSTEM_FONT.key);
-        useSystemFont.setPersistent(false);
-        useSystemFont.setChecked(FontStorage.useSystemFont());
-        useSystemFont.setOnPreferenceChangeListener((preference, newValue) -> {
-            FontStorage.setUseSystemFont(Boolean.TRUE.equals(newValue));
-            return true;
-        });
-        addPreference(useSystemFont);
+            addPreference(helper.buttonPreference(
+                    str("piko_pref_add_font"),
+                    str("piko_pref_add_font_desc"),
+                    "piko_pref_add_font"
+            ));
 
-        addPreference(helper.buttonPreference(
-                str("piko_pref_add_font"),
-                str("piko_pref_add_font_desc"),
-                "piko_pref_add_font"
-        ));
-
-        addPreference(helper.buttonPreference(
-                str("piko_pref_delete_font"),
-                "",
-                "piko_pref_delete_font"
-        ));
+            addPreference(helper.buttonPreference(
+                    str("piko_pref_delete_font"),
+                    "",
+                    "piko_pref_delete_font"
+            ));
+        }
+        if (SettingsStatus.customEmojiFont) {
+            addPreference(helper.buttonPreference(
+                    str("piko_pref_add_emoji"),
+                    str("piko_pref_add_font_desc"),
+                    "piko_pref_add_emoji"
+            ));
+            addPreference(helper.buttonPreference(
+                    str("piko_pref_delete_emoji"),
+                    "",
+                    "piko_pref_delete_emoji"
+            ));
+        }
     }
 
     public void buildDeveloperSection() {
         if (!(SettingsStatus.developerOptionsSection())) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_dev_options"));
         if (SettingsStatus.recommendedFlags) {
             addPreference(
                     helper.buttonPreference(
@@ -208,24 +200,6 @@ public class ScreenBuilder {
             );
         }
 
-        if (SettingsStatus.unlockEmployeeOptions) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_enable_emp_options"),
-                            str("piko_enable_emp_options_desc"),
-                            Settings.ENABLE_EMP_OPTIONS
-                    )
-            );
-        }
-        if (SettingsStatus.allowUserNetworkCertificate) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_allow_user_network_certificate"),
-                            str("piko_allow_user_network_certificate_desc"),
-                            Settings.ALLOW_USER_NETWORK_CERTIFICATE
-                    )
-            );
-        }
         if (SettingsStatus.enableDeveloperOptions) {
             addPreference(
                     helper.switchPreference(
@@ -306,6 +280,16 @@ public class ScreenBuilder {
             );
         }
 
+        if (SettingsStatus.sendKeyboardGifs) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_send_keyboard_gifs"),
+                            str("piko_send_keyboard_gifs_desc"),
+                            Settings.SEND_KEYBOARD_GIFS
+                    )
+            );
+        }
+
         if (SettingsStatus.unlimitedReplaysOnEphemeralMedia) {
             addPreference(
                     helper.switchPreference(
@@ -363,10 +347,10 @@ public class ScreenBuilder {
             );
             addPreference(
                     helper.availableWhen(
-                            helper.listPreference(
-                                    str("piko_hidden_chats_taps"),
-                                    str("piko_hidden_chats_taps_desc"),
-                                    Settings.HIDDEN_CHATS_TAPS
+                            helper.buttonPreference(
+                                    str("piko_view_hidden_chats"),
+                                    "",
+                                    "view_hidden_chats"
                             ),
                             () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)
                     )
@@ -404,8 +388,6 @@ public class ScreenBuilder {
     public void ghostSection() {
         if (!(SettingsStatus.ghostSection())) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_ghost"));
-
         addPreference(
                 helper.switchPreference(
                         str("piko_turn_on_all_ghost_modes"),
@@ -420,6 +402,15 @@ public class ScreenBuilder {
                             str("piko_view_stories_anonymously"),
                             "",
                             Settings.VIEW_STORIES_ANONYMOUSLY
+                    )
+            );
+        }
+        if (SettingsStatus.pauseReelsWatchHistory) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_pause_reels_watch_history"),
+                            "",
+                            Settings.PAUSE_REELS_WATCH_HISTORY
                     )
             );
         }
@@ -478,7 +469,6 @@ public class ScreenBuilder {
     public void linksSection() {
         if (!(SettingsStatus.linksSection())) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_links"));
         if (SettingsStatus.openLinksExternally) {
             addPreference(
                     helper.switchPreference(
@@ -510,8 +500,6 @@ public class ScreenBuilder {
 
     public void distractionFreeSection() {
         if (!(SettingsStatus.distractionFreeSection())) return;
-
-        // PreferenceCategory category= addCategory(str("piko_category_distraction_free"));
 
         if (SettingsStatus.focusLock) {
             addPreference(
@@ -588,14 +576,14 @@ public class ScreenBuilder {
                     Settings.LIMIT_FOLLOWING_FEED
             );
         }
-        if (SettingsStatus.disableDiscoverPeople) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_disable_discover_people"),
-                            "",
-                            Settings.DISABLE_DISCOVER_PEOPLE
-                    )
-            );
+        if (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags) {
+            BooleanSetting setting = Settings.hideSuggestedAccounts();
+            SwitchPref hideSuggested = new SwitchPref(context);
+            hideSuggested.setKey(setting.key);
+            hideSuggested.setTitle(str("piko_disable_discover_people"));
+            // A framework default would be saved on first display and outlive this patch configuration.
+            hideSuggested.setChecked(setting.defaultValue);
+            addPreference(hideSuggested);
         }
         if (SettingsStatus.disableReelsScrolling) {
             addLockableSwitch(
@@ -627,19 +615,19 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideLikes) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("piko_hide_likes"),
                             "",
-                            Settings.HIDE_LIKES
+                            Settings.HIDE_LIKE_BUTTON_SURFACES
                     )
             );
         }
         if (SettingsStatus.hideShareButton) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("piko_hide_share_button"),
                             "",
-                            Settings.HIDE_SHARE_BUTTON
+                            Settings.HIDE_SHARE_BUTTON_SURFACES
                     )
             );
         }
@@ -654,10 +642,10 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideReshareButton) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("piko_hide_reshare_button"),
                             "",
-                            Settings.HIDE_RESHARE_BUTTON
+                            Settings.HIDE_RESHARE_BUTTON_SURFACES
                     )
             );
         }
@@ -672,9 +660,27 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.disableDoubleTapLike) {
             addLockableSwitch(
-                    str("piko_disable_double_tap_like"),
+                    str("piko_disable_double_tap_like_post"),
                     "",
-                    Settings.DISABLE_DOUBLE_TAP_LIKE
+                    Settings.DISABLE_DOUBLE_TAP_LIKE_POST
+            );
+
+            addLockableSwitch(
+                    str("piko_disable_double_tap_like_reel"),
+                    "",
+                    Settings.DISABLE_DOUBLE_TAP_LIKE_REEL
+            );
+
+            addLockableSwitch(
+                    str("piko_disable_double_tap_like_comment"),
+                    "",
+                    Settings.DISABLE_DOUBLE_TAP_LIKE_COMMENT
+            );
+
+            addLockableSwitch(
+                    str("piko_disable_double_tap_like_message"),
+                    "",
+                    Settings.DISABLE_DOUBLE_TAP_LIKE_MESSAGE
             );
         }
     }
@@ -693,11 +699,8 @@ public class ScreenBuilder {
     }
 
     /**
-     * The Focus Lock screen: what to hold, for how long, and the lock itself.
-     *
-     * The picker lists the same settings as the Distraction free screen, by the same names, so
-     * it is obvious what each entry will do. Everything except the action row is disabled while
-     * the lock is on, since changing it then would defeat the point.
+     * The picker offers only targets this build can lock. While a lock is active, its duration
+     * and selected targets stay fixed so the lock cannot be weakened from this screen.
      */
     public void buildFocusLockSection() {
         if (!SettingsStatus.focusLock) return;
@@ -731,10 +734,10 @@ public class ScreenBuilder {
         }
     }
 
-    public void buildMiscSection() {
-        if (!(SettingsStatus.miscSection())) return;
-
-        // PreferenceCategory category= addCategory(str("piko_category_misc"));
+    private void buildAppearanceSection() {
+        if (SettingsStatus.changeAppIcon) {
+            addPreference(new AppIconPreference(context));
+        }
         if (MaterialYouTheme.isAmoledAvailable()) {
             addPreference(
                     helper.availableWhen(
@@ -774,31 +777,18 @@ public class ScreenBuilder {
                     )
             );
         }
-        if (SettingsStatus.disableAnalytics) {
+        if (SettingsStatus.removeEmptyBottomSpace) {
             addPreference(
                     helper.switchPreference(
-                            str("piko_disable_analytics"),
-                            str("piko_disable_analytics_desc"),
-                            Settings.DISABLE_ANALYTICS
-                    )
-            );
-            addPreference(
-                    helper.buttonPreference(
-                            str("piko_delete_analytics_cache"),
+                            str("piko_remove_empty_bottom_space"),
                             "",
-                            "piko_delete_analytics_cache"
+                            Settings.REMOVE_EMPTY_BOTTOM_SPACE
                     )
             );
         }
-        if (SettingsStatus.moreOptionsOnPost) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_enable_more_options_on_post"),
-                            str("piko_enable_more_options_on_post_desc"),
-                            Settings.ENABLE_MORE_OPTIONS_ON_POST
-                    )
-            );
-        }
+    }
+
+    private void buildProfileSection() {
         if (SettingsStatus.followBackIndicator) {
             addPreference(
                     helper.switchPreference(
@@ -832,29 +822,15 @@ public class ScreenBuilder {
                     )
             );
         }
-        if (SettingsStatus.resumeReelsAfterScrolling) {
-            addPreference(helper.switchPreference(
-                    str("piko_resume_reels_after_scrolling"),
-                    str("piko_resume_reels_after_scrolling_desc"),
-                    Settings.RESUME_REELS_AFTER_SCROLLING
-            ));
-        }
-        // Ambient glow in the bars of a Reel that does not fill the screen (see ReelsAmbient). Drawn by the extension
-        // alone, so it is always offered. The button copies what was found on the Reels screen, for a bug report.
-        if (SettingsStatus.reelsAmbient()) {
-            addPreference(helper.switchPreference(
-                    str("piko_reels_ambient"),
-                    str("piko_reels_ambient_desc"),
-                    Settings.REELS_AMBIENT
-            ));
+    }
+
+    private void buildPostsSection() {
+        if (SettingsStatus.moreOptionsOnPost) {
             addPreference(
-                    helper.availableWhen(
-                            helper.buttonPreference(
-                                    str("piko_copy_reels_ambient_info"),
-                                    "",
-                                    "piko_copy_reels_ambient_info"
-                            ),
-                            () -> Pref.reelsAmbient()
+                    helper.switchPreference(
+                            str("piko_enable_more_options_on_post"),
+                            str("piko_enable_more_options_on_post_desc"),
+                            Settings.ENABLE_MORE_OPTIONS_ON_POST
                     )
             );
         }
@@ -876,23 +852,22 @@ public class ScreenBuilder {
                     )
             );
         }
-        if (SettingsStatus.removeEmptyBottomSpace) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_remove_empty_bottom_space"),
-                            "",
-                            Settings.REMOVE_EMPTY_BOTTOM_SPACE
-                    )
-            );
+    }
+
+    private void buildReelsSection() {
+        if (SettingsStatus.resumeReelsAfterScrolling) {
+            addPreference(helper.switchPreference(
+                    str("piko_resume_reels_after_scrolling"),
+                    str("piko_resume_reels_after_scrolling_desc"),
+                    Settings.RESUME_REELS_AFTER_SCROLLING
+            ));
         }
-        if (SettingsStatus.unlockPlusBenefits) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_unlock_plus_benefits"),
-                            str("piko_unlock_plus_benefits_desc"),
-                            Settings.UNLOCK_PLUS_BENEFITS
-                    )
-            );
+        if (SettingsStatus.hideReelsCommentBar) {
+            addPreference(helper.switchPreference(
+                    str("piko_hide_reels_comment_bar"),
+                    str("piko_hide_reels_comment_bar_desc"),
+                    Settings.HIDE_REELS_COMMENT_BAR
+            ));
         }
     }
 
@@ -916,10 +891,35 @@ public class ScreenBuilder {
     }
 
     public void buildDownloadSection() {
-        if (!SettingsStatus.downloadSection()) return;
+        boolean mediaDownloads = SettingsStatus.downloadMedia || SettingsStatus.saveMediaCommentButton;
+        if (mediaDownloads) {
+            addInternalDownloadPreferences();
+        }
+        if (mediaDownloads || SettingsStatus.downloadVoiceMessage) {
+            addDownloadFilePreferences(mediaDownloads);
+        }
+        if (!SettingsStatus.downloadWithExternalDownloader) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_download_media"));
+        addPreference(
+                helper.switchPreference(
+                        str("piko_download_with_external_downloader"),
+                        "",
+                        Settings.DOWNLOAD_WITH_EXTERNAL_DOWNLOADER
+                )
+        );
+        addPreference(
+                helper.availableWhen(
+                        helper.editTextPreference(
+                                str("piko_external_downloader_package_name"),
+                                Pref.externalDownloaderPackageName(),
+                                Settings.EXTERNAL_DOWNLOADER_PACKAGE_NAME
+                        ),
+                        () -> SharedPref.getBooleanPref(Settings.DOWNLOAD_WITH_EXTERNAL_DOWNLOADER)
+                )
+        );
+    }
 
+    private void addInternalDownloadPreferences() {
         addPreference(
                 helper.switchPreference(
                         str("piko_enable_download"),
@@ -947,13 +947,15 @@ public class ScreenBuilder {
             );
         }
 
-        addPreference(
-                helper.switchPreference(
-                        str("piko_enable_direct_download"),
-                        str("piko_enable_direct_download_desc"),
-                        Settings.ENABLE_DIRECT_DOWNLOAD
-                )
-        );
+        if (SettingsStatus.downloadMedia) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_enable_direct_download"),
+                            str("piko_enable_direct_download_desc"),
+                            Settings.ENABLE_DIRECT_DOWNLOAD
+                    )
+            );
+        }
 
         addPreference(
                 helper.switchPreference(
@@ -989,14 +991,26 @@ public class ScreenBuilder {
                         Settings.EMBED_DOWNLOAD_METADATA
                 )
         );
+    }
 
+    private void addDownloadFilePreferences(boolean showNameTemplate) {
         addPreference(
-                helper.downloadFileNameTemplatePreference(
-                        str("piko_download_file_name_template"),
-                        Pref.downloadFileNameTemplate(),
-                        Settings.DOWNLOAD_FILE_NAME_TEMPLATE
+                helper.listPreference(
+                        str("piko_download_conflict_policy"),
+                        str("piko_download_conflict_policy_desc"),
+                        Settings.DOWNLOAD_CONFLICT_POLICY
                 )
         );
+
+        if (showNameTemplate) {
+            addPreference(
+                    helper.downloadFileNameTemplatePreference(
+                            str("piko_download_file_name_template"),
+                            Pref.downloadFileNameTemplate(),
+                            Settings.DOWNLOAD_FILE_NAME_TEMPLATE
+                    )
+            );
+        }
 
         addPreference(
                 helper.buttonPreference(
@@ -1006,26 +1020,6 @@ public class ScreenBuilder {
                 )
         );
 
-        if(SettingsStatus.downloadWithExternalDownloader) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_download_with_external_downloader"),
-                            "",
-                            Settings.DOWNLOAD_WITH_EXTERNAL_DOWNLOADER
-                    )
-            );
-
-            addPreference(
-                    helper.availableWhen(
-                            helper.editTextPreference(
-                                    str("piko_external_downloader_package_name"),
-                                    Pref.externalDownloaderPackageName(),
-                                    Settings.EXTERNAL_DOWNLOADER_PACKAGE_NAME
-                            ),
-                            () -> SharedPref.getBooleanPref(Settings.DOWNLOAD_WITH_EXTERNAL_DOWNLOADER)
-                    )
-            );
-        }
     }
 
     public void buildActionBarSection() {
@@ -1061,14 +1055,6 @@ public class ScreenBuilder {
                         Settings.ACTION_BAR_CHAT
                 )
         );
-
-        addPreference(
-                helper.switchPreference(
-                        str("piko_action_bar_home_long_press_settings"),
-                        str("piko_action_bar_home_long_press_settings_desc"),
-                        Settings.HOME_LONG_PRESS_PIKO_SETTINGS
-                )
-        );
     }
 
     public void filterContentSection() {
@@ -1095,436 +1081,29 @@ public class ScreenBuilder {
                     )
             );
 
-            addPreference(
-                    category,
-                    helper.editTextNumPreference(
-                            str("piko_filter_story_minimum_item_count"),
-                            str("piko_filter_story_minimum_item_count_desc"),
-                            Settings.FILTER_STORY_MIN_STORY_ITEMS
-                    )
-            );
-
-            addPreference(
-                    category,
-                    helper.editTextNumPreference(
-                            str("piko_filter_story_maximum_item_count"),
-                            str("piko_filter_story_maximum_item_count_desc"),
-                            Settings.FILTER_STORY_MAX_STORY_ITEMS
-                    )
-            );
+            addPreference(category, new StoryItemCountPreference(context, Settings.FILTER_STORY_MIN_STORY_ITEMS,
+                    str("piko_filter_story_minimum_item_count"), str("piko_filter_story_minimum_item_count_desc")));
+            addPreference(category, new StoryItemCountPreference(context, Settings.FILTER_STORY_MAX_STORY_ITEMS,
+                    str("piko_filter_story_maximum_item_count"), str("piko_filter_story_maximum_item_count_desc")));
         }
-    }
-
-    /** The three pages of the Navigation bar settings, in the order of the buttons at the top of the page. */
-    private static final int NAV_TAB_DEFAULT = 0;
-    private static final int NAV_TAB_BLUR = 1;
-    private static final int NAV_TAB_LIQUID = 2;
-    private static final int NAV_TAB_COUNT = 3;
-
-    /**
-     * The page of the Navigation bar settings that is open. Kept while the app runs, so the page opens on the
-     * button it was left on (handy when going back and forth to the app to look at a slider).
-     */
-    private static int navTab = NAV_TAB_DEFAULT;
-
-    /** The rows of each page. Only the rows of the selected page are on the screen at a time. */
-    private List<List<Preference>> navTabs;
-    /** The page whose rows are on the screen now. */
-    private int navTabShown = NAV_TAB_DEFAULT;
-
-    private void addToNavTab(int tab, Preference preference) {
-        navTabs.get(tab).add(preference);
-    }
-
-    /** Swaps the rows on the screen for the rows of {@code tab}. The buttons row stays where it is. */
-    private void showNavTab(int tab) {
-        for (Preference preference : navTabs.get(navTabShown)) {
-            screen.removePreference(preference);
-        }
-        List<Preference> rows = navTabs.get(tab);
-        for (int i = 0; i < rows.size(); i++) {
-            Preference preference = rows.get(i);
-            // The buttons row is 0, the rows under it follow in the order they were built in.
-            preference.setOrder(i + 1);
-            screen.addPreference(preference);
-        }
-        navTabShown = tab;
-        // A row that was off the screen did not hear about switches turned on or off meanwhile.
-        helper.updateDependencies(screen);
     }
 
     public void buildNavigationSection() {
-        navTabs = new ArrayList<>();
-        for (int i = 0; i < NAV_TAB_COUNT; i++) {
-            navTabs.add(new ArrayList<Preference>());
-        }
+        if (!(SettingsStatus.hideNavigationButtons)) return;
 
-        // ---------------------------------------------------------------------------------------------------
-        // Default: the floating navigation bar, Instagram's own floating bar (the switch only), the selected tab
-        // pill, the gesture line and the tabs of the bar.
-        // ---------------------------------------------------------------------------------------------------
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.switchPreference(
-                        str("piko_floating_nav_bar"),
-                        "",
-                        Settings.FLOATING_NAV_BAR
-                )
-        );
-
-        // Width and height of the floating bar with a live preview: of the pill, and of Instagram's own floating bar
-        // (the switch below), which takes the same two sliders. Only usable while one of the two is on: it is dimmed
-        // otherwise, and comes back as soon as one of the switches is turned on.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.floatingNavSizePreference(
-                                str("piko_floating_nav_size"),
-                                ""
-                        ),
-                        () -> Pref.floatingNavBar() || Pref.nativeFloatingNav()
-                )
-        );
-
-        // The highlight behind the selected tab of the floating bar, from a picture of the user's own. It has the size
-        // of the selected tab, so it follows the width and height sliders above, and the preview shows it. It works on
-        // the floating navigation bar and on Instagram's own floating bar, so these are dimmed while neither is on;
-        // the two buttons are dimmed until the switch is on.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.switchPreference(
-                                str("piko_custom_tab_pill"),
-                                "",
-                                Settings.CUSTOM_TAB_PILL
-                        ),
-                        () -> Pref.floatingNavBar() || Pref.nativeFloatingNav()
-                )
-        );
-        // Slide the highlight sideways (or hold it), move it to a tab and let go: dimmed until the highlight is on.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.switchPreference(
-                                str("piko_custom_tab_pill_drag"),
-                                "",
-                                Settings.CUSTOM_TAB_PILL_DRAG
-                        ),
-                        () -> (Pref.floatingNavBar() || Pref.nativeFloatingNav()) && Pref.customTabPill()
-                )
-        );
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.buttonPreference(
-                                str("piko_tab_pill_pick_image"),
-                                "",
-                                "piko_tab_pill_pick_image"
-                        ),
-                        () -> (Pref.floatingNavBar() || Pref.nativeFloatingNav()) && Pref.customTabPill()
-                )
-        );
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.buttonPreference(
-                                str("piko_tab_pill_reset_image"),
-                                "",
-                                "piko_tab_pill_reset_image"
-                        ),
-                        () -> (Pref.floatingNavBar() || Pref.nativeFloatingNav()) && Pref.customTabPill()
-                )
-        );
-
-        // Instagram's own floating bar, as a second way to get a floating bar with the page running behind it. The
-        // pill above steps aside while this is on, and the size sliders apply to Instagram's bar instead. Its blur and
-        // its liquid glass have their own buttons at the top of the page.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.switchPreference(
-                        str("piko_native_floating_nav"),
-                        "",
-                        Settings.NATIVE_FLOATING_NAV
-                )
-        );
-
-        // Edge-to-edge Reels: the Reels page fills the whole screen. Not dimmed: the top (under the status bar) works
-        // with any bar; the part that takes the old frame away from around the bar needs Instagram's own floating bar
-        // (above) and is simply not active without it.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.switchPreference(
-                        str("piko_reels_edge_to_edge"),
-                        "",
-                        Settings.REELS_EDGE_TO_EDGE
-                )
-        );
-
-        // The system's gesture line under the floating bar. Only does something while one of the two floating bars
-        // is on, so it is dimmed otherwise, like the size sliders.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.switchPreference(
-                                str("piko_hide_gesture_line"),
-                                "",
-                                Settings.HIDE_GESTURE_LINE
-                        ),
-                        () -> Pref.floatingNavBar() || Pref.nativeFloatingNav()
-                )
-        );
-
-        // Tap to copy what Instagram's own floating bar looks like inside (sizes, layout, offsets), to paste in a bug
-        // report. Dimmed unless Instagram's own floating bar is on, like the size sliders.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.availableWhen(
-                        helper.buttonPreference(
-                                str("piko_copy_nav_bar_info"),
-                                "",
-                                "piko_copy_nav_bar_info"
-                        ),
-                        () -> Pref.nativeFloatingNav()
-                )
-        );
-
-        // The rounded highlight behind the selected tab. Works on the stock bar and on the floating bar.
-        addToNavTab(NAV_TAB_DEFAULT,
-                helper.switchPreference(
-                        str("piko_remove_selected_tab_pill"),
-                        "",
-                        Settings.REMOVE_SELECTED_TAB_PILL
-                )
-        );
-
-        if (SettingsStatus.hideNavigationButtons) {
-            addToNavTab(NAV_TAB_DEFAULT,
-                    helper.navigationBarPreference(
-                            str("piko_navigation_tabs_title"),
-                            ""
-                    )
-            );
-
-            addToNavTab(NAV_TAB_DEFAULT,
-                    helper.navigationStartupPreference(
-                            str("piko_navigation_startup_tab"),
-                            ""
-                    )
-            );
-        }
-
-        // ---------------------------------------------------------------------------------------------------
-        // Blur: only the blur behind Instagram's own floating bar.
-        // ---------------------------------------------------------------------------------------------------
-
-        // Live blur behind Instagram's own floating bar. Only does something while that bar is on, so it is dimmed
-        // otherwise, like the size sliders.
-        addToNavTab(NAV_TAB_BLUR,
-                helper.availableWhen(
-                        helper.switchPreference(
-                                str("piko_native_floating_nav_blur"),
-                                "",
-                                Settings.NATIVE_FLOATING_NAV_BLUR
-                        ),
-                        () -> Pref.nativeFloatingNav()
-                )
-        );
-
-        // How strong the blur is and how see-through the glass is. Both belong to the blur above, so they are dimmed
-        // unless Instagram's own floating bar and its blur are on.
-        addToNavTab(NAV_TAB_BLUR,
-                helper.availableWhen(
-                        helper.percentSliderPreference(
-                                "piko_native_floating_nav_blur_level",
-                                str("piko_native_floating_nav_blur_level"),
-                                "",
-                                new PercentSliderPreference.Access() {
-                                    @Override public int get() { return Pref.nativeFloatingNavBlurLevel(); }
-                                    @Override public void set(int percent) {
-                                        Pref.setNativeFloatingNavBlurLevel(percent);
-                                        FloatingNavSizePreference.glassSaved();
-                                    }
-                                    @Override public void live(int percent) { FloatingNavSizePreference.previewGlass(percent, -1); }
-                                }
-                        ),
-                        () -> Pref.nativeFloatingNav() && Pref.nativeFloatingNavBlur()
-                )
-        );
-        addToNavTab(NAV_TAB_BLUR,
-                helper.availableWhen(
-                        helper.percentSliderPreference(
-                                "piko_native_floating_nav_transparency",
-                                str("piko_native_floating_nav_transparency"),
-                                "",
-                                new PercentSliderPreference.Access() {
-                                    @Override public int get() { return Pref.nativeFloatingNavTransparency(); }
-                                    @Override public void set(int percent) {
-                                        Pref.setNativeFloatingNavTransparency(percent);
-                                        FloatingNavSizePreference.glassSaved();
-                                    }
-                                    @Override public void live(int percent) { FloatingNavSizePreference.previewGlass(-1, percent); }
-                                }
-                        ),
-                        () -> Pref.nativeFloatingNav() && Pref.nativeFloatingNavBlur()
-                )
-        );
-
-        // ---------------------------------------------------------------------------------------------------
-        // Liquid glass: the switch and everything of the liquid glass look.
-        // ---------------------------------------------------------------------------------------------------
-
-        // Liquid glass on top of the blur: the rim bends what is behind the bar. Needs the blur, so it is dimmed
-        // unless Instagram's own floating bar and its blur are on. The slider is dimmed until the switch is on.
-        addToNavTab(NAV_TAB_LIQUID,
-                helper.availableWhen(
-                        helper.switchPreference(
-                                str("piko_native_floating_nav_liquid"),
-                                "",
-                                Settings.NATIVE_FLOATING_NAV_LIQUID
-                        ),
-                        () -> Pref.nativeFloatingNav() && Pref.nativeFloatingNavBlur()
-                )
-        );
-        // The rest of the liquid glass playground, one slider each (see LiquidGlassLook): dimmed until the switch above
-        // is on.
-        for (int optionIndex = 0;
-             optionIndex < app.morphe.extension.instagram.patches.navigation.LiquidGlassLook.OPTIONS.length;
-             optionIndex++) {
-            final int index = optionIndex;
-            final app.morphe.extension.instagram.patches.navigation.LiquidGlassLook.Option option =
-                    app.morphe.extension.instagram.patches.navigation.LiquidGlassLook.OPTIONS[index];
-            addToNavTab(NAV_TAB_LIQUID,
-                    helper.availableWhen(
-                            helper.percentSliderPreference(
-                                    option.titleKey,
-                                    str(option.titleKey),
-                                    "",
-                                    new PercentSliderPreference.Access() {
-                                        @Override public int get() { return option.get(); }
-                                        @Override public void set(int percent) {
-                                            option.set(percent);
-                                            FloatingNavSizePreference.glassSaved();
-                                        }
-                                        // The pinned preview shows the glass as the slider moves.
-                                        @Override public void live(int percent) {
-                                            FloatingNavSizePreference.previewLiquid(index, percent);
-                                        }
-                                        @Override public String format(int percent) { return option.format.show(percent); }
-                                    }
-                            ),
-                            () -> Pref.nativeFloatingNav() && Pref.nativeFloatingNavBlur() && Pref.nativeFloatingNavLiquid()
-                    )
-            );
-        }
-        // Bevel mode: the pill (the rim bends the page) or a dome (a magnifier with a flat back).
-        addToNavTab(NAV_TAB_LIQUID,
-                helper.availableWhen(
-                        helper.switchPreference(
-                                str("piko_native_floating_nav_dome"),
-                                "",
-                                Settings.NATIVE_FLOATING_NAV_DOME
-                        ),
-                        () -> Pref.nativeFloatingNav() && Pref.nativeFloatingNavBlur() && Pref.nativeFloatingNavLiquid()
-                )
-        );
-        // Puts every liquid glass slider (and the bevel mode) back to its default.
-        addToNavTab(NAV_TAB_LIQUID,
-                helper.availableWhen(
-                        helper.buttonPreference(
-                                str("piko_liquid_glass_reset"),
-                                "",
-                                "piko_liquid_glass_reset"
-                        ),
-                        () -> Pref.nativeFloatingNav() && Pref.nativeFloatingNavBlur() && Pref.nativeFloatingNavLiquid()
-                )
-        );
-
-        // ---------------------------------------------------------------------------------------------------
-        // Put the rows on the screen.
-        // ---------------------------------------------------------------------------------------------------
-
-        if (searchIndexing) {
-            // Search has to find every row, wherever it lives, and has no use for the buttons.
-            for (List<Preference> rows : navTabs) {
-                for (Preference preference : rows) {
-                    addPreference(preference);
-                }
-            }
-            return;
-        }
-
-        // Coming from a search result: open the page that holds the row that was searched for.
-        if (targetPreferenceKey != null && !targetPreferenceKey.isEmpty()) {
-            for (int tab = 0; tab < NAV_TAB_COUNT; tab++) {
-                for (Preference preference : navTabs.get(tab)) {
-                    if (targetPreferenceKey.equals(preference.getKey())) {
-                        navTab = tab;
-                    }
-                }
-            }
-        }
-
-        TabSwitcherPref switcher = new TabSwitcherPref(
-                context,
-                new CharSequence[] {
-                        str("piko_nav_tab_default"),
-                        str("piko_nav_tab_blur"),
-                        str("piko_nav_tab_liquid")
-                },
-                navTab,
-                tab -> {
-                    navTab = tab;
-                    showNavTab(tab);
-                }
-        );
-        switcher.setKey("piko_nav_tab_switcher");
-        switcher.setOrder(0);
-        addPreference(switcher);
-
-        List<Preference> firstRows = navTabs.get(navTab);
-        for (int i = 0; i < firstRows.size(); i++) {
-            Preference preference = firstRows.get(i);
-            preference.setOrder(i + 1);
-            addPreference(preference);
-        }
-        navTabShown = navTab;
-    }
-
-    public void buildRecommendedFlagsSection() {
-        buildRecommendedFlagsSection(true);
-    }
-
-    private void buildRecommendedFlagsSection(boolean notifyErrors) {
-        long lastModified = RecommendedFlags.getLastModified();
-        String lastModifiedAtString = "";
-        if (lastModified > 0L) {
-            Locale locale = context.getResources().getConfiguration().getLocales().get(0);
-            String skeleton = DateFormat.is24HourFormat(context) ? "yMMMEdHm" : "yMMMEdhm";
-            String pattern = DateFormat.getBestDateTimePattern(locale, skeleton);
-            String formattedDate = new SimpleDateFormat(pattern, locale).format(new Date(lastModified));
-            lastModifiedAtString = String.format(str("piko_rec_flags_last_modified_at"), formattedDate);
-        }
         addPreference(
-            helper.buttonPreference(
-                    str("piko_rec_flags_refresh_file"),
-                    lastModifiedAtString,
-                    "piko_rec_flags_refresh_file"
-            )
+                helper.navigationBarPreference(
+                        str("piko_navigation_tabs_title"),
+                        str("piko_navigation_tabs_summary")
+                )
         );
-        List<Flag> recFlags = RecommendedFlags.getFlags(notifyErrors);
-        // The flag names will be English only,
-        // as I want to keep it as a live service
-        // rather than triggering new build
-        // for every a new flag.
-        for(Flag flag : recFlags) {
-            if (flag.isLongType()) {
-                addPreference(
-                        helper.editTextNumPreference(
-                                flag.getName(),
-                                flag.getDesc(),
-                                flag.getCode()
-                        )
-                );
-            } else {
-                addPreference(
-                        helper.listPreference(
-                                flag.getName(),
-                                flag.getDesc(),
-                                flag.getCode()
-                        )
-                );
-            }
-        }
+
+        addPreference(
+                helper.navigationStartupPreference(
+                        str("piko_navigation_startup_tab"),
+                        str("piko_navigation_startup_tab_summary")
+                )
+        );
     }
 
     public void aboutSection(TreeMap<String, Boolean> flags) {
@@ -1631,6 +1210,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.disableStorySwipeUpReply) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_disable_story_swipe_up_reply"),
+                            "",
+                            Settings.DISABLE_STORY_SWIPE_UP_REPLY
+                    )
+            );
+        }
         if (SettingsStatus.loopStory) {
             addPreference(
                     helper.switchPreference(
@@ -1651,96 +1239,82 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.customiseStoryRingSize) {
             addPreference(
-                    helper.editTextNumPreference(
+                    new StoryRingSizePreference(context,
                             str("piko_customise_story_ring_size"),
-                            str("piko_customise_story_ring_size_desc"),
-                            Settings.CUSTOMISE_STORY_RING_SIZE
+                            str("piko_customise_story_ring_size_desc")
                     )
             );
         }
     }
 
-    /**
-     * Builds the root page. With {@link #dashboard(boolean)} enabled the categories are shown as
-     * a grid of tiles; otherwise they are plain rows, which is what the search index reads.
-     */
+    private void addHomeCategory(String key) {
+        addPreference(helper.categoryPreference(str(FragmentHook.titleKeyForFragment(key)), "", key));
+    }
+
     public void buildSettingsPage() {
-        if (SettingsStatus.adsSection()) {
-            rootCategory("piko_category_ads", Constants.PIKO_FRAGMENT_ADS);
+        if (SettingsStatus.adsSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_ADS);
         }
 
-        if (SettingsStatus.filterContentSection()) {
-            rootCategory("piko_category_filter_content", Constants.PIKO_FRAGMENT_FILTER_CONTENT);
+        if (SettingsStatus.filterContentSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_FILTER_CONTENT);
         }
 
-        if (SettingsStatus.ghostSection()) {
-            rootCategory("piko_category_ghost", Constants.PIKO_FRAGMENT_GHOST);
+        if (SettingsStatus.distractionFreeSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_DISTRACTION_FREE);
         }
 
-        if (SettingsStatus.dmSection()) {
-            rootCategory("piko_category_dm", Constants.PIKO_FRAGMENT_DM);
+        if (SettingsStatus.ghostSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_GHOST);
         }
 
-        if (SettingsStatus.storySection()) {
-            rootCategory("piko_category_story", Constants.PIKO_FRAGMENT_STORY);
+        if (SettingsStatus.dmSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_DM);
         }
 
-        if (SettingsStatus.linksSection()) {
-            rootCategory("piko_category_links", Constants.PIKO_FRAGMENT_LINKS);
+        if (SettingsStatus.profileSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_PROFILE);
         }
 
-        if (SettingsStatus.distractionFreeSection()) {
-            rootCategory("piko_category_distraction_free", Constants.PIKO_FRAGMENT_DISTRACTION_FREE);
+        if (SettingsStatus.postsSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_POSTS);
         }
 
-        if (SettingsStatus.miscSection()) {
-            rootCategory("piko_category_misc", Constants.PIKO_FRAGMENT_MISC);
+        if (SettingsStatus.resumeReelsAfterScrolling || SettingsStatus.hideReelsCommentBar) {
+            addHomeCategory(Constants.PIKO_FRAGMENT_REELS);
         }
 
-        if (SettingsStatus.downloadSection()) {
-            rootCategory("piko_category_downloads", Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA);
+        if (SettingsStatus.storySection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_STORY);
         }
 
-        if (SettingsStatus.instantsDownload) {
-            rootCategory("piko_instants_title", Constants.PIKO_FRAGMENT_INSTANTS);
+        if (SettingsStatus.instantsDownload){
+            addHomeCategory(Constants.PIKO_FRAGMENT_INSTANTS);
         }
 
-        rootCategory("piko_category_action_bar", Constants.PIKO_FRAGMENT_ACTION_BAR);
-
-        rootCategory("piko_category_navigation_tabs", Constants.PIKO_FRAGMENT_NAV_BTNS);
-
-        if (SettingsStatus.developerOptionsSection()) {
-            rootCategory("piko_category_dev_options", Constants.PIKO_FRAGMENT_DEV_OPTIONS);
+        if (SettingsStatus.linksSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_LINKS);
         }
 
-        rootCategory("piko_category_about", Constants.PIKO_FRAGMENT_ABOUT);
+        if (SettingsStatus.downloadSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA);
+        }
 
-        flushRootTiles();
+        if (SettingsStatus.appearanceSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_APPEARANCE);
+        }
+
+        addHomeCategory(Constants.PIKO_FRAGMENT_ACTION_BAR);
+
+        if (SettingsStatus.hideNavigationButtons){
+            addHomeCategory(Constants.PIKO_FRAGMENT_NAV_BTNS);
+        }
+
+        if (SettingsStatus.developerOptionsSection()){
+            addHomeCategory(Constants.PIKO_FRAGMENT_DEV_OPTIONS);
+        }
+
+        addHomeCategory(Constants.PIKO_FRAGMENT_ABOUT);
+
     }
-
-    private void rootCategory(String titleKey, String fragmentName) {
-        String title = str(titleKey);
-        if (dashboardLayout) {
-            pendingTiles.add(new DashboardRowPref.Tile(
-                    title,
-                    fragmentName,
-                    ButtonPref.iconResourceNameForKey(fragmentName)
-            ));
-            return;
-        }
-        addPreference(helper.categoryPreference(title, "", fragmentName));
-    }
-
-    private void flushRootTiles() {
-        for (int index = 0; index < pendingTiles.size(); index += 2) {
-            DashboardRowPref.Tile first = pendingTiles.get(index);
-            DashboardRowPref.Tile second = index + 1 < pendingTiles.size()
-                    ? pendingTiles.get(index + 1)
-                    : null;
-            addPreference(new DashboardRowPref(context, first, second));
-        }
-        pendingTiles.clear();
-    }
-
-    //end
 }

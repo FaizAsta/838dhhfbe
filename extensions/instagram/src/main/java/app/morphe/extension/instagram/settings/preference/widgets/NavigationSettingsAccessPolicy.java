@@ -26,25 +26,18 @@ final class NavigationSettingsAccessPolicy {
     }
 
     static boolean hasDirectAccess(Set<Tab> requestedVisible) {
-        return hasDirectAccess(
-                requestedVisible,
-                actionBarsWithSettings(),
-                Pref.homeLongPressPikoSettings()
-        );
+        return hasDirectAccess(requestedVisible, actionBarsWithSettings());
     }
 
     private static boolean hasDirectAccess(
             Set<Tab> requestedVisible,
-            Set<ActionBar> actionBarsWithSettings,
-            boolean homeLongPress
+            Set<ActionBar> actionBarsWithSettings
     ) {
         if (requestedVisible == null || actionBarsWithSettings == null) return false;
 
         Set<Tab> visible = requestedVisible.isEmpty()
                 ? Collections.singleton(Tab.HOME)
                 : requestedVisible;
-        // No Piko settings button is shown anywhere, so the only way in is a long press on the Home tab.
-        if (homeLongPress) return visible.contains(Tab.HOME);
         boolean anyActionBarHasSettings = !actionBarsWithSettings.isEmpty();
 
         return (visible.contains(Tab.HOME)
@@ -68,22 +61,7 @@ final class NavigationSettingsAccessPolicy {
         if (proposedHasSettings) actionBarsWithSettings.add(changed);
         else actionBarsWithSettings.remove(changed);
 
-        return hasDirectAccess(
-                requestedVisible,
-                actionBarsWithSettings,
-                Pref.homeLongPressPikoSettings()
-        );
-    }
-
-    static boolean hasDirectAccessAfterHomeLongPressChange(
-            Set<Tab> requestedVisible,
-            boolean proposedHomeLongPress
-    ) {
-        return hasDirectAccess(
-                requestedVisible,
-                actionBarsWithSettings(),
-                proposedHomeLongPress
-        );
+        return hasDirectAccess(requestedVisible, actionBarsWithSettings);
     }
 
     private static EnumSet<ActionBar> actionBarsWithSettings() {

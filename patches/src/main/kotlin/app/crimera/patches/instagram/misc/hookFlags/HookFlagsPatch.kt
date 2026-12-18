@@ -10,11 +10,12 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.HOOK_FLAGS_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.patch
 
 internal object StringFlagCheckMethodFingerprint : Fingerprint(
     strings = listOf("__fbt_null__"),
     returnType = "Ljava/lang/String;",
+    parameters = listOf("L", "Ljava/lang/String;", "J"),
 )
 
 // Flag checks of a config value source with a config specifier.
@@ -32,7 +33,7 @@ internal object LongFlagCheckMethodFingerprint : Fingerprint(
 
 @Suppress("unused")
 val hookFlagsPatch =
-    bytecodePatch(
+    patch(
         description = "Hooks flag check to override default flag value",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -43,7 +44,7 @@ val hookFlagsPatch =
                 0,
                 """
                 invoke-static/range {p2 .. p3}, $HOOK_FLAGS_DESCRIPTOR->handleBoolFlags(J)Ljava/lang/Boolean;
-                move-result-object v0 
+                move-result-object v0
                 # 1. Check if the result is NULL
                 if-eqz v0, :piko
                 invoke-virtual {v0}, Ljava/lang/Boolean;->booleanValue()Z

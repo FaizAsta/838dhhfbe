@@ -19,8 +19,8 @@ import android.app.Fragment;
 import android.app.FragmentManager;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.crimera.downloader.FolderPickerFragment;
-import app.morphe.extension.crimera.downloader.StorageUtils;
+import app.morphe.extension.crimera.legacydownloader.FolderPickerFragment;
+import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.dm.DeletedMessagesActivity;
 import app.morphe.extension.instagram.patches.instants.InstantsVaultActivity;
@@ -35,8 +35,6 @@ public class ActivityHook {
     private static final String EXTRA_PIKO = "piko";
     private static final String EXTRA_PIKO_LAUNCH_TYPE = "piko_launch_type";
     private static final String EXTRA_SHORTCUT = "shortcut";
-    /** Set on the launch of the settings page that rises with the blur-fade animation. */
-    private static final String EXTRA_PIKO_ANIMATE = "piko_animate";
 
     static final String LAUNCH_TYPE_SETTINGS = "settings";
     static final String LAUNCH_TYPE_BACKUP = "backup";
@@ -108,16 +106,6 @@ public class ActivityHook {
         return false;
     }
 
-    /** True when the settings page was launched to open and close with {@link SettingsPageAnimator}. */
-    static boolean isAnimatedLaunch(Intent intent) {
-        if (intent == null) return false;
-        try {
-            return intent.getBooleanExtra(EXTRA_PIKO_ANIMATE, false);
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
     public static boolean isPiko(Activity activity) {
         if (activity == null) return false;
         return isPikoIntent(activity.getIntent());
@@ -160,16 +148,6 @@ public class ActivityHook {
         dispatchLaunch(activity, newIntent, null);
     }
 
-    /** True for the launcher shortcut, which names no settings page; page launches always do. */
-    private static boolean isShortcutMenuLaunch(Intent intent) {
-        try {
-            return LAUNCH_TYPE_SETTINGS.equals(intent.getStringExtra(EXTRA_SHORTCUT))
-                    && intent.getStringExtra(Constants.PIKO_FRAGMENT_NAME) == null;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
     private static boolean dispatchLaunch(Activity activity, Intent intent, Bundle savedInstanceState) {
         String launchType = intent.getStringExtra(EXTRA_PIKO_LAUNCH_TYPE);
         if (launchType == null && LAUNCH_TYPE_SETTINGS.equals(intent.getStringExtra(EXTRA_SHORTCUT))) {
@@ -181,18 +159,7 @@ public class ActivityHook {
 
         switch (launchType) {
             case LAUNCH_TYPE_SETTINGS:
-                if (isShortcutMenuLaunch(intent)) {
-                    // The launcher shortcut opens the slide-up menu over a see-through screen.
-                    if (activity.getWindow() != null) {
-                        activity.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                    }
-                    if (!PikoMenuSheet.show(activity, true)) {
-                        startPikoActivity(Constants.PIKO_FRAGMENT_SETTINGS, "piko_title_settings");
-                        activity.finish();
-                    }
-                } else {
-                    SettingsActivity.setupOnActivity(activity, savedInstanceState);
-                }
+                SettingsActivity.setupOnActivity(activity, savedInstanceState);
                 break;
             case LAUNCH_TYPE_DELETED_MESSAGES:
                 DeletedMessagesActivity.setupOnActivity(activity);
@@ -246,39 +213,13 @@ public class ActivityHook {
     }
 
     public static void startPikoActivity(String fragment_name, String title, String targetPreferenceKey) {
-        launchPikoActivity(fragment_name, title, targetPreferenceKey, false);
-    }
-
-    /**
-     * Opens a settings page the way the main settings page opens: rising from the bottom with the
-     * blur-fade, over the Piko menu sheet. Used by the shortcut cards in the menu sheet.
-     * Without the animation (switched off) this is the same as {@link #startPikoActivity}.
-     */
-    static void startPikoPageRising(String fragment_name, String title, String targetPreferenceKey) {
-        launchPikoActivity(fragment_name, title, targetPreferenceKey, true);
-    }
-
-    private static void launchPikoActivity(String fragment_name, String title, String targetPreferenceKey,
-                                           boolean forceRising) {
         Context context = PikoUtils.getContext();
-        // The main settings page rises from the bottom with a blur-fade. It needs the see-through
-        // modal screen so the app stays visible behind it while it moves, and Instagram's own
-        // sideways open transition is switched off. The pages inside it keep the normal transition,
-        // except the ones opened from the menu sheet, which rise the same way (forceRising).
-        boolean risingPage = SettingsPageAnimator.isEnabled()
-                && (forceRising || fragment_name == null || Constants.PIKO_FRAGMENT_SETTINGS.equals(fragment_name));
-        Intent intent = risingPage
-                ? createProxyIntent(context, PROXY_TRANSPARENT_ACTIVITY_CLASS)
-                : createProxyIntent(context);
+        Intent intent = createProxyIntent(context);
         intent.putExtra(EXTRA_PIKO_LAUNCH_TYPE, LAUNCH_TYPE_SETTINGS);
         intent.putExtra(Constants.PIKO_FRAGMENT_NAME, fragment_name);
         intent.putExtra(Constants.PIKO_FRAGMENT_TITLE, title);
         if (targetPreferenceKey != null && !targetPreferenceKey.isEmpty()) {
             intent.putExtra(Constants.PIKO_SEARCH_TARGET_PREFERENCE_KEY, targetPreferenceKey);
-        }
-        if (risingPage) {
-            intent.putExtra(EXTRA_PIKO_ANIMATE, true);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
         }
         launchActivity(context, intent);
     }
@@ -305,7 +246,7 @@ public class ActivityHook {
             launchType = LAUNCH_TYPE_BACKUP;
         } else if (bundleKey.equals("piko_import_dev_overrides") || bundleKey.equals("piko_import_id_mapping")
                 || bundleKey.equals("piko_import_pref") || bundleKey.equals("piko_pref_add_font")
-                || bundleKey.equals("piko_tab_pill_pick_image")) {
+                || bundleKey.equals("piko_pref_add_emoji")) {
             launchType = LAUNCH_TYPE_RESTORE;
         } else if (bundleKey.equals("piko_download_set_path")) {
             launchType = LAUNCH_TYPE_FOLDER_PICKER;

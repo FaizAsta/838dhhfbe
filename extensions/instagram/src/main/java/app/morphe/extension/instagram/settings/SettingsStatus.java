@@ -6,14 +6,15 @@
 
 package app.morphe.extension.instagram.settings;
 
+import app.morphe.extension.instagram.patches.dm.HiddenChats;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 public class SettingsStatus {
     public static TreeMap<String,Boolean> FLAGS = new TreeMap();
 
-    public static boolean disableTelemetry = false;
-    public static void disableTelemetry() { disableTelemetry = true; }
     public static boolean theme = false;
     public static void theme() { theme = true; }
     public static boolean addSettings = false;
@@ -37,11 +38,15 @@ public class SettingsStatus {
     public static boolean storyFilters = false;
     public static void storyFilters(){storyFilters = true;}
     public static boolean filterContentSection(){return storyFilters; }
-    
+
     //Ghost section.
     public static boolean viewStoriesAnonymously = false;
     public static void viewStoriesAnonymously() {
         viewStoriesAnonymously = true;
+    }
+    public static boolean pauseReelsWatchHistory = false;
+    public static void pauseReelsWatchHistory() {
+        pauseReelsWatchHistory = true;
     }
     public static boolean viewLiveAnonymously = false;
     public static void viewLiveAnonymously() {
@@ -68,7 +73,7 @@ public class SettingsStatus {
         saveDeletedMessages = true;
     }
     public static boolean ghostSection() {
-        return (viewStoriesAnonymously || viewLiveAnonymously || disableScreenshotDetection || disableTypingStatus || viewDmAnonymously || markAsReadAfterReply);
+        return (viewStoriesAnonymously || pauseReelsWatchHistory || viewLiveAnonymously || disableScreenshotDetection || disableTypingStatus || viewDmAnonymously || markAsReadAfterReply);
     }
 
     //DM section
@@ -81,8 +86,13 @@ public class SettingsStatus {
     public static boolean inboxLock = false;
     public static void inboxLock() { inboxLock = true; }
     public static boolean hiddenChats = false;
-    public static void hiddenChats() { hiddenChats = true; }
-    public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || inboxLock || hiddenChats || disableDisappearingMessagesGesture ;}
+    public static void hiddenChats() {
+        hiddenChats = true;
+        HiddenChats.init();
+    }
+    public static boolean sendKeyboardGifs = false;
+    public static void sendKeyboardGifs() { sendKeyboardGifs = true; }
+    public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || inboxLock || hiddenChats || disableDisappearingMessagesGesture || sendKeyboardGifs ;}
 
     //Story section
     public static boolean customiseStoryTimestamp = false;
@@ -97,6 +107,10 @@ public class SettingsStatus {
     public static void disableStoryFlipping() {
         disableStoryFlipping = true;
     }
+    public static boolean disableStorySwipeUpReply = false;
+    public static void disableStorySwipeUpReply() {
+        disableStorySwipeUpReply = true;
+    }
     public static boolean loopStory = false;
     public static void loopStory() {
         loopStory = true;
@@ -108,7 +122,7 @@ public class SettingsStatus {
         hideStoryFollowButton = true;
     }
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || loopStory || customiseStoryRingSize || hideStoryFollowButton);
+        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton);
     }
 
     //Links section.
@@ -178,7 +192,7 @@ public class SettingsStatus {
         focusLock = true;
     }
     public static boolean disableVideoAutoplay = false;
-    public static void disableVideoAutoplay() { disableVideoAutoplay = true;    
+    public static void disableVideoAutoplay() { disableVideoAutoplay = true;
     }
     public static boolean disableDoubleTapLike = false;
     public static void disableDoubleTapLike() {
@@ -209,22 +223,23 @@ public class SettingsStatus {
         hideReshareButton = true;
     }
     public static boolean distractionFreeSection() {
-        return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock);
+        return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock);
     }
 
-    //Misc section.
-    public static boolean unlockPlusBenefits = false;
-    public static void unlockPlusBenefits() { unlockPlusBenefits = true; }
     public static boolean changeLikeAnimation = false;
     public static void changeLikeAnimation() { changeLikeAnimation = true; }
-    public static boolean disableAnalytics = false;
-    public static void disableAnalytics() { disableAnalytics = true; }
+    public static boolean changeAppIcon = false;
+    public static void changeAppIcon() { changeAppIcon = true; }
     public static boolean followBackIndicator = false;
     public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
     public static void followListNonFollowerBadge() { followListNonFollowerBadge = true; }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
+    public static boolean hideReelsCommentBar = false;
+    public static void hideReelsCommentBar() {
+        hideReelsCommentBar = true;
+    }
     public static boolean improveImageViewing = false;
     public static void improveImageViewing() {
         improveImageViewing = true;
@@ -241,16 +256,24 @@ public class SettingsStatus {
     public static void moreOptionsOnPost() { moreOptionsOnPost = true; }
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
-    public static boolean miscSection() {return ( moreOptionsOnProfile || moreOptionsOnPost || changeLikeAnimation || unlockPlusBenefits || removeEmptyBottomSpace || copyCommentButton || improveImageViewing || resumeReelsAfterScrolling || disableAnalytics || followBackIndicator || followListNonFollowerBadge || customFont || reelsAmbient());}
-
-    // Ambient glow on Reels: drawn by the extension alone (see ReelsAmbient), so there is no patch to wait for.
-    public static boolean reelsAmbient() { return true; }
+    public static boolean appearanceSection() {
+        return changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || fontSection()
+                || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable();
+    }
+    public static boolean profileSection() {
+        return followBackIndicator || followListNonFollowerBadge;
+    }
+    public static boolean postsSection() {
+        return moreOptionsOnPost || improveImageViewing || copyCommentButton;
+    }
 
     //Font section.
     public static boolean customFont = false;
     public static void customFont() { customFont = true; }
-    public static boolean fontSection(){ return customFont; }
-    
+    public static boolean customEmojiFont = false;
+    public static void customEmojiFont() { customEmojiFont = true; }
+    public static boolean fontSection(){ return customFont || customEmojiFont; }
+
     //Download section.
     public static boolean downloadMedia = false;
     public static void downloadMedia() {downloadMedia = true;}
@@ -268,41 +291,38 @@ public class SettingsStatus {
     public static void downloadVoiceMessage() { downloadVoiceMessage = true; }
     public static boolean downloadWithExternalDownloader = false;
     public static void downloadWithExternalDownloader() { downloadWithExternalDownloader = true; }
-    public static boolean downloadSection(){return (SettingsStatus.downloadMedia || saveMediaCommentButton || SettingsStatus.downloadWithExternalDownloader);}
+    public static boolean downloadSection() {
+        return downloadMedia || saveMediaCommentButton || downloadVoiceMessage || downloadWithExternalDownloader;
+    }
 
     //Instants Section
     public static boolean instantsDownload = false;
     public static void instantsDownload() {
         instantsDownload = true;
     }
-    
+
     //Navigation Section
     public static boolean hideNavigationButtons = false;
-    public static void hideNavigationButtons() { hideNavigationButtons = true; }
+    public static void hideNavigationButtons() {
+        // Registering the callback during navigation patch initialization avoids an extra Instagram startup hook.
+        if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
+        hideNavigationButtons = true;
+    }
 
     // Developer section.
     public static boolean enableDeveloperOptions = false;
     public static void enableDeveloperOptions() {
         enableDeveloperOptions = true;
     }
-    public static boolean unlockEmployeeOptions = false;
-    public static void unlockEmployeeOptions() {
-        unlockEmployeeOptions = true;
-    }
-    public static boolean allowUserNetworkCertificate = false;
-    public static void allowUserNetworkCertificate() {
-        allowUserNetworkCertificate = true;
-    }
     public static boolean recommendedFlags = false;
     public static void recommendedFlags() {recommendedFlags = true;}
     public static boolean developerOptionsSection() {
-        return (allowUserNetworkCertificate || unlockEmployeeOptions || enableDeveloperOptions || recommendedFlags);
+        return (enableDeveloperOptions || recommendedFlags);
     }
 
 
 
         public static void loadStatusMap(){
-        FLAGS.put(str("piko_disable_telemetry"), SettingsStatus.disableTelemetry);
         FLAGS.put(str("piko_patch_theme"), SettingsStatus.theme);
         FLAGS.put(str("piko_patch_settings"), SettingsStatus.addSettings);
         FLAGS.put(str("piko_disable_reels_scrolling"), SettingsStatus.disableReelsScrolling);
@@ -326,21 +346,23 @@ public class SettingsStatus {
         FLAGS.put(str("piko_hide_share_button"), SettingsStatus.hideShareButton);
         FLAGS.put(str("piko_improve_image_viewing"),SettingsStatus.improveImageViewing);
         FLAGS.put(str("piko_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
+        FLAGS.put(str("piko_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("piko_unlimited_replays"),SettingsStatus.unlimitedReplaysOnEphemeralMedia);
         FLAGS.put(str("piko_disable_disappearing_messages_gesture"), SettingsStatus.disableDisappearingMessagesGesture);
+        FLAGS.put(str("piko_send_keyboard_gifs"), SettingsStatus.sendKeyboardGifs);
 
         FLAGS.put(str("piko_customise_story_timestamp"),SettingsStatus.customiseStoryTimestamp);
         FLAGS.put(str("piko_disable_story_flipping"),SettingsStatus.disableStoryFlipping);
+        FLAGS.put(str("piko_disable_story_swipe_up_reply"), SettingsStatus.disableStorySwipeUpReply);
         FLAGS.put(str("piko_loop_story"),SettingsStatus.loopStory);
         FLAGS.put(str("piko_hide_story_follow_button"),SettingsStatus.hideStoryFollowButton);
         FLAGS.put(str("piko_view_story_mentions"),SettingsStatus.viewStoryMentions);
         FLAGS.put(str("piko_follow_back_indicator"),SettingsStatus.followBackIndicator);
         FLAGS.put(str("piko_disable_discover_people"),SettingsStatus.disableDiscoverPeople);
-        FLAGS.put(str("piko_disable_analytics"),SettingsStatus.disableAnalytics);
         FLAGS.put(str("piko_customise_story_ring_size"),SettingsStatus.customiseStoryRingSize);
 
+        FLAGS.put(str("piko_app_icon"), SettingsStatus.changeAppIcon);
         FLAGS.put(str("piko_change_like_animation"),SettingsStatus.changeLikeAnimation);
-        FLAGS.put(str("piko_unlock_plus_benefits"),SettingsStatus.unlockPlusBenefits);
         FLAGS.put(str("piko_inbox_lock"),SettingsStatus.inboxLock);
         FLAGS.put(str("piko_hidden_chats"),SettingsStatus.hiddenChats);
 
@@ -366,19 +388,19 @@ public class SettingsStatus {
         FLAGS.put(str("piko_disable_typing_status"),SettingsStatus.disableTypingStatus);
         FLAGS.put(str("piko_view_live_anonymously"),SettingsStatus.viewLiveAnonymously);
         FLAGS.put(str("piko_view_stories_anonymously"),SettingsStatus.viewStoriesAnonymously);
+        FLAGS.put(str("piko_pause_reels_watch_history"), SettingsStatus.pauseReelsWatchHistory);
         FLAGS.put(str("piko_instants_title"),SettingsStatus.instantsDownload);
 
         FLAGS.put(str("piko_sanitize_share_links"),SettingsStatus.sanitizeShareLinks);
         FLAGS.put(str("piko_custom_sharing_domain"),SettingsStatus.customSharingDomain);
         FLAGS.put(str("piko_open_links_externally"),SettingsStatus.openLinksExternally);
         FLAGS.put(str("piko_enable_dev_options"),SettingsStatus.enableDeveloperOptions);
-        FLAGS.put(str("piko_enable_emp_options"),SettingsStatus.unlockEmployeeOptions);
-        FLAGS.put(str("piko_allow_user_network_certificate"),SettingsStatus.allowUserNetworkCertificate);
 
         FLAGS.put(str("piko_enable_mark_chat_as_read"),SettingsStatus.markChatAsRead);
         FLAGS.put(str("piko_category_filter_content"),SettingsStatus.storyFilters);
         FLAGS.put(str("piko_category_rec_flags"),SettingsStatus.recommendedFlags);
         FLAGS.put(str("piko_custom_font"),SettingsStatus.customFont);
+        FLAGS.put(str("piko_emoji_font"),SettingsStatus.customEmojiFont);
 
     }
 

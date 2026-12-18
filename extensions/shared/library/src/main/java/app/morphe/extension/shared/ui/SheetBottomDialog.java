@@ -217,6 +217,10 @@ public class SheetBottomDialog {
         }
 
         private void startDismissAnimation() {
+            if (dialog != null) {
+                dialog.dismiss();
+                return;
+            }
             scroller.startScroll(0, (int) dragOffset,
                     0, getHeight() - (int) dragOffset, animationDuration);
             post(settleRunnable);
@@ -232,13 +236,7 @@ public class SheetBottomDialog {
             if (scroller.computeScrollOffset()) {
                 dragOffset = scroller.getCurrY();
                 setTranslationY(dragOffset);
-
-                if (dragOffset >= getHeight() && dialog != null) {
-                    dialog.dismiss();
-                    scroller.forceFinished(true);
-                } else {
-                    post(settleRunnable);
-                }
+                post(settleRunnable);
             } else {
                 dragOffset = getTranslationY();
             }
@@ -268,17 +266,10 @@ public class SheetBottomDialog {
     }
 
     public static class SlideDialog extends Dialog {
-        /** Reports how much of the sheet effect should be visible: 0 = none, 1 = fully shown. */
-        public interface ProgressListener {
-            void onProgress(float shown);
-        }
-
         private View animView;
         private boolean isDismissing = false;
         private int duration;
         private final int screenHeight;
-        private ProgressListener progressListener;
-        private float lastProgress;
 
         public SlideDialog(@NonNull Context context) {
             super(context);
@@ -293,29 +284,14 @@ public class SheetBottomDialog {
             this.duration = duration;
         }
 
-        /** Optional: follows the slide-in and slide-out, for effects such as a blur behind the sheet. */
-        public void setProgressListener(@Nullable ProgressListener listener) {
-            this.progressListener = listener;
-        }
-
-        private void reportProgress(float shown) {
-            lastProgress = shown;
-            if (progressListener != null) progressListener.onProgress(shown);
-        }
-
         @Override
         public void show() {
             super.show();
-            if (animView == null) {
-                reportProgress(1f);
-                return;
-            }
-            reportProgress(0f);
+            if (animView == null) return;
             animView.setTranslationY(screenHeight);
             animView.animate()
                     .translationY(0)
                     .setDuration(duration)
-                    .setUpdateListener(animation -> reportProgress(animation.getAnimatedFraction()))
                     .setListener(null)
                     .start();
         }
@@ -325,18 +301,9 @@ public class SheetBottomDialog {
             super.cancel();
         }
 
-        /**
-         * Closes at once, with no slide. For a sheet that something else has already covered
-         * completely, so a slide would only be seen as a glitch under it.
-         */
-        public void dismissInstantly() {
-            if (animView != null) {
-                animView.animate().cancel();
-            }
-            isDismissing = true;
-            reportProgress(0f);
-            super.dismiss();
-            isDismissing = false;
+        @Override
+        public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+            return isDismissing || super.dispatchTouchEvent(event);
         }
 
         @Override
@@ -345,23 +312,17 @@ public class SheetBottomDialog {
             isDismissing = true;
 
             if (animView == null) {
-                reportProgress(0f);
                 super.dismiss();
                 isDismissing = false;
                 return;
             }
 
-            // The effect fades out from wherever it is, even when a drag already took the sheet off screen.
-            final float fadeFrom = lastProgress;
             animView.animate()
                     .translationY(screenHeight)
                     .setDuration(duration)
-                    .setUpdateListener(animation ->
-                            reportProgress(fadeFrom * (1f - animation.getAnimatedFraction())))
                     .setListener(new AnimatorListenerAdapter() {
                         @Override
                         public void onAnimationEnd(Animator animation) {
-                            reportProgress(0f);
                             SlideDialog.super.dismiss();
                             isDismissing = false;
                         }

@@ -7,6 +7,7 @@
 package app.morphe.extension.instagram.settings.preference.widgets;
 
 import android.content.Context;
+import android.graphics.PorterDuff;
 import android.preference.Preference;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -22,16 +23,15 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLockDuration;
  * The lock duration, as a slider sitting in the screen rather than behind a dialog.
  *
  * The steps are the ones in {@link FocusLockDuration}, which run from a minute to a few months,
- * so the slider has even notches while the time it represents grows quickly. The thumb glides under the finger
- * (see {@link SmoothSlider}) and eases onto the nearest notch when it is let go.
+ * so the slider moves in even notches while the time it represents grows quickly.
  */
 public class FocusLockDurationPreference extends Preference {
 
     private TextView titleView;
     private TextView valueView;
     private SeekBar seekBar;
-    /** Makes the thumb glide, and tells this row the step it is on. */
-    private SmoothSlider slider;
+    /** True between a touch going down and coming up, so a drag writes once at the end. */
+    private boolean dragging;
 
     public FocusLockDurationPreference(Context context) {
         super(context);
@@ -82,26 +82,34 @@ public class FocusLockDurationPreference extends Preference {
         ));
 
         seekBar = new SeekBar(context);
+        seekBar.setMax(FocusLockDuration.stepCount() - 1);
         seekBar.setPadding(
                 seekBar.getPaddingLeft(),
                 InstagramPreferenceStyle.dp(context, 10),
                 seekBar.getPaddingRight(),
                 0
         );
-        slider = new SmoothSlider(seekBar, FocusLockDuration.stepCount() - 1, new SmoothSlider.Listener() {
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            void onStep(int step, boolean dragging) {
-                showValue(step);
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                showValue(progress);
                 // Accessibility actions and keyboard input move the slider without a touch, so
-                // they never reach onSettle and have to be written here.
-                if (!dragging) FocusLockDuration.setStep(step);
+                // they never reach onStopTrackingTouch and have to be written here.
+                if (!dragging) FocusLockDuration.setStep(progress);
             }
 
             @Override
-            void onSettle(int step) {
+            public void onStartTrackingTouch(SeekBar bar) {
+                dragging = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
                 // A drag writes once it settles, rather than on every notch it passes.
-                FocusLockDuration.setStep(step);
-                showValue(step);
+                dragging = false;
+                FocusLockDuration.setStep(bar.getProgress());
+                showValue(bar.getProgress());
             }
         });
         row.addView(seekBar, new LinearLayout.LayoutParams(
@@ -137,9 +145,14 @@ public class FocusLockDurationPreference extends Preference {
         }
         if (seekBar != null) {
             seekBar.setEnabled(enabled);
-            slider.set(FocusLockDuration.currentStep(), false);
-            SliderStyle.apply(seekBar, valueColor, enabled);
-            showValue(slider.step());
+            seekBar.setProgress(FocusLockDuration.currentStep());
+            seekBar.getProgressDrawable().setColorFilter(
+                    valueColor, PorterDuff.Mode.SRC_IN
+            );
+            if (seekBar.getThumb() != null) {
+                seekBar.getThumb().setColorFilter(valueColor, PorterDuff.Mode.SRC_IN);
+            }
+            showValue(seekBar.getProgress());
         }
         view.setEnabled(enabled);
     }

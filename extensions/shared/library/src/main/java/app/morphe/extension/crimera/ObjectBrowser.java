@@ -56,6 +56,7 @@ public class ObjectBrowser {
             showObjectDialog(context, obj, title, false, null);
         } catch (Exception ex) {
             app.morphe.extension.crimera.PikoUtils.logger(ex);
+            Utils.showToastShort("Could not open object browser");
         }
     }
 
@@ -277,7 +278,8 @@ public class ObjectBrowser {
                 "java.util.",
                 "android.content.",
                 "android.view.",
-                "android.widget."
+                "android.widget.",
+                "com.twitter."
             };
             
             // Try as-is first (fully qualified)

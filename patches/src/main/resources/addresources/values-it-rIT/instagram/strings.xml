@@ -10,10 +10,6 @@
     <string name="piko_enable_dev_options">Attiva Opzioni sviluppatore</string>
     <string name="piko_enable_dev_options_desc">Sblocca le opzioni sviluppatore premendo a lungo l\'icona Home</string>
     <string name="piko_directly_open_metaconfig">Apre direttamente le sovrascritture delle MetaConfig</string>
-    <string name="piko_enable_emp_options">Abilita opzioni dipendenti</string>
-    <string name="piko_enable_emp_options_desc">Sblocca tutte le opzioni per dipendenti utilizzate per i test</string>
-    <string name="piko_allow_user_network_certificate">Consenti certificato di rete utente</string>
-    <string name="piko_allow_user_network_certificate_desc">Consenti certificato di rete utente per i test whitehat</string>
     <string name="piko_export_dev_overrides">Esporta sovrascritture</string>
     <string name="piko_import_dev_overrides">Importa sovrascritture</string>
     <string name="piko_import_id_mapping">Importa file di mappatura</string>
@@ -75,14 +71,14 @@
     <string name="piko_hide_reshare_button">Nascondi pulsante di ricondivisione</string>
     <string name="piko_hide_reels_follow_button_desc">Rimuove il pulsante segui dalla riga dell\'autore dei reel</string>
     <string name="piko_disable_video_autoplay">Disabilita la riproduzione automatica dei video</string>
+    <string name="piko_disable_double_tap_like_post">Disabilita il doppio tocco per mettere like sui post</string>
+    <string name="piko_disable_double_tap_like_reel">Disabilita il doppio tocco per mettere like sui reel</string>
+    <string name="piko_disable_double_tap_like_comment">Disabilita il doppio tocco per mettere like sui commenti</string>
+    <string name="piko_disable_double_tap_like_message">Disabilita il doppio tocco per mettere like sui messaggi</string>
     <string name="piko_disable_double_tap_to_like">Disabilita il doppio tocco per mettere like</string>
     <!-- Miscellaneous Section -->
-    <string name="piko_category_misc">Varie</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">AMOLED</string>
-    <string name="piko_disable_analytics">Disabilita analytics</string>
-    <string name="piko_delete_analytics_cache">Elimina la cache analytics</string>
-    <string name="piko_disable_analytics_desc">Blocca gli analytics che vengono inviati ai server Instagram/Facebook</string>
     <string name="piko_follow_back_indicator">Abilita indicatore di stato amicizia</string>
     <string name="piko_follow_back_indicator_desc">Aggiunge un indicatore di follow a vicenda nella pagina di profilo e mostra uno stato dettagliato di stato di amicizia al click</string>
     <string name="piko_fbi_color_indicator">Abilita indicatore di stato dell\'amicizia colorato</string>
@@ -110,8 +106,6 @@
     <string name="piko_inbox_lock_unlock">Sblocca</string>
     <string name="piko_inbox_lock_prompt">Sblocca i tuoi messaggi</string>
     <string name="piko_inbox_lock_no_lock">Imposta un blocco schermo sul tuo dispositivo per usare il blocco Posta in arrivo</string>
-    <string name="piko_unlock_plus_benefits">Sblocca i vantaggi Plus</string>
-    <string name="piko_unlock_plus_benefits_desc">Sblocca i vantaggi dell\'abbonamento \'Plus\' che vengono controllati in locale. USA A TUO RISCHIO</string>
     <!-- DM Section -->
     <string name="piko_category_dm">DM</string>
     <string name="piko_unlimited_replays">Rendi permanenti i contenuti temporanei</string>
@@ -129,7 +123,6 @@
     <string name="piko_customise_story_timestamp">Personalizza timestamp della storia</string>
     <string name="piko_customise_story_timestamp_desc">Personalizza il timestamp che mostra quando la storia è stata pubblicata</string>
     <string name="piko_customise_story_ring_size">Personalizza dimensione cerchio delle storie</string>
-    <string name="piko_customise_story_ring_size_desc">Cambia la dimensione del cerchio delle storie in percentuale (Predefinito: 100)</string>
     <string name="piko_disable_story_flipping">Disabilita scorrimento delle storie</string>
     <string name="piko_disable_story_flipping_desc">Disabilita scorrimento automatico alla storia successiva</string>
     <string name="piko_loop_story">Storia in loop</string>
@@ -152,9 +145,6 @@
     <string name="piko_download_file_name_token_username">Username</string>
     <string name="piko_download_file_name_token_media_id">Media ID</string>
     <string name="piko_download_file_name_token_shortcode">Codice breve</string>
-    <string name="piko_download_file_name_token_upload_date">Data</string>
-    <string name="piko_download_file_name_token_upload_time">Ora</string>
-    <string name="piko_download_file_name_token_type">Tipo</string>
     <string name="piko_download_file_name_token_carousel_index">Carosello</string>
     <string name="piko_download_file_name_token_variant_suffix">Variante</string>
     <string name="piko_download_current_media">Scarica il media corrente</string>
@@ -227,7 +217,6 @@
     <string name="piko_ok">OK</string>
     <string name="piko_reset">Reset</string>
     <string name="piko_cancel">Annulla</string>
-    <string name="piko_deleted">Eliminato</string>
     <string name="piko_debug">Debug Piko</string>
     <string name="piko_debug_desc">Aggiunge l\'opzione di debug per fare i test su alcuni componenti</string>
     <string name="piko_export_experiment_list">Esporta elenco sperimentale</string>
@@ -310,9 +299,7 @@
     <string name="piko_user_type_unverified">Utenti non verificati</string>
     <string name="piko_user_type_verified">Utenti verificati</string>
     <string name="piko_filter_story_minimum_item_count">Oggetti minimi della storia</string>
-    <string name="piko_filter_story_minimum_item_count_desc">Le storie che hanno meno di x elementi saranno nascoste (predefinito 1)</string>
     <string name="piko_filter_story_maximum_item_count">Oggetti minimi della storia</string>
-    <string name="piko_filter_story_maximum_item_count_desc">Le storie che hanno più di x elementi saranno nascoste (predefinito 9999)</string>
     <!-- Save Instants -->
     <string name="piko_delete">Elimina</string>
     <!-- Save & view deleted (unsent) direct messages -->
@@ -348,4 +335,5 @@
     <string name="piko_media_like">like</string>
     <string name="piko_media_link">link</string>
     <string name="piko_media_activity">attività</string>
+    <!-- Recommended flags -->
 </resources>

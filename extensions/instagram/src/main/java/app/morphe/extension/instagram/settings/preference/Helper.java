@@ -28,8 +28,6 @@ import app.morphe.extension.instagram.settings.preference.widgets.EditTextPref;
 import app.morphe.extension.instagram.settings.preference.widgets.DownloadFileNameTemplatePref;
 import app.morphe.extension.instagram.settings.preference.widgets.MultiSelectListPref;
 import app.morphe.extension.instagram.settings.preference.widgets.NavigationBarPreference;
-import app.morphe.extension.instagram.settings.preference.widgets.FloatingNavSizePreference;
-import app.morphe.extension.instagram.settings.preference.widgets.PercentSliderPreference;
 import app.morphe.extension.instagram.settings.preference.widgets.NavigationStartupPreference;
 import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.Settings;
@@ -152,25 +150,6 @@ public class Helper {
         return preference;
     }
 
-    /** The width and height sliders of the floating navigation bar, with a live preview of the pill. */
-    public Preference floatingNavSizePreference(String title, String summary) {
-        FloatingNavSizePreference preference = new FloatingNavSizePreference(context);
-        preference.setKey("piko_floating_nav_size");
-        preference.setTitle(title);
-        preference.setSummary(summary);
-        return preference;
-    }
-
-    /** A 0 to 100 % slider row that reads and writes the given setting. */
-    public Preference percentSliderPreference(String key, String title, String summary,
-                                              PercentSliderPreference.Access access) {
-        PercentSliderPreference preference = new PercentSliderPreference(context, access);
-        preference.setKey(key);
-        preference.setTitle(title);
-        preference.setSummary(summary);
-        return preference;
-    }
-
     public Preference navigationStartupPreference(String title, String summary) {
         NavigationStartupPreference preference = new NavigationStartupPreference(context);
         preference.setKey("piko_navigation_startup_tab");
@@ -191,12 +170,6 @@ public class Helper {
         return preference;
     }
 
-    public Preference editTextNumPreference(String title, String summary, StringSetting setting) {
-        EditTextPref preference = (EditTextPref)editTextPreference(title,summary,setting);
-        preference.setNumericOnly(true);
-        return preference;
-    }
-
     public Preference downloadFileNameTemplatePreference(
             String title,
             String summary,
@@ -213,12 +186,11 @@ public class Helper {
 
     public Preference multiSelectListPref(String title, String summary, StringSetting setting) {
         MultiSelectListPref preference = new MultiSelectListPref(context);
-        String key = setting.key;
         preference.setTitle(title);
         preference.setDialogTitle(title);
         preference.setSummary(summary);
-        preference.setKey(key);
-        preference.setInitialValue(key);
+        preference.setKey(setting.key);
+        preference.setInitialValue(setting);
         return preference;
     }
 
@@ -256,8 +228,8 @@ public class Helper {
                     }else{
                         saved = FlagsSharedPref.setStringPref(key, val);
                     }
-                } else if (newValClass.equals("HashSet")) {
-                    saved = SharedPref.setSetPref(key, (Set) newValue);
+                } else if (preference instanceof MultiSelectListPref && newValue instanceof Set<?>) {
+                    saved = ((MultiSelectListPref) preference).saveSelection((Set<String>) newValue);
                 }
 
                 if (saved) {

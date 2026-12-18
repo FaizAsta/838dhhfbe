@@ -6,6 +6,7 @@
 
 package app.morphe.extension.instagram.settings.preference.fragments;
 
+import app.morphe.extension.instagram.utils.InstaUtils;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
@@ -16,7 +17,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Xml;
 
 import android.app.Fragment;
 
@@ -26,20 +26,16 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
-import java.util.Set;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
-import org.xmlpull.v1.XmlPullParser;
 
-import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.customise.emoji.EmojiFontStorage;
 import app.morphe.extension.instagram.patches.customise.font.FontStorage;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
-import app.morphe.extension.instagram.patches.navigation.SelectedTabPill;
-import app.morphe.extension.instagram.settings.preference.widgets.FloatingNavSizePreference;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -59,8 +55,9 @@ public class RestorePrefFragment extends Fragment {
 
     private File destinationFile;
     private Context context;
+    private boolean isSettingsImport;
     private boolean isFontImport;
-    private boolean isTabPillImageImport;
+    private boolean isEmojiFontImport;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -81,19 +78,19 @@ public class RestorePrefFragment extends Fragment {
                     finishHost();
                     return;
                 }
-                destinationFile = new File(context.getApplicationInfo().dataDir + "/shared_prefs", Constants.PIKO_SETTINGS + ".xml");
+                isSettingsImport = true;
             } else if (args.containsKey("piko_pref_add_font")) {
                 // FontStorage decides where the font goes, and validates it first.
                 isFontImport = true;
-            } else if (args.containsKey("piko_tab_pill_pick_image")) {
-                // SelectedTabPill decides where the picture goes, and checks that it is one.
-                isTabPillImageImport = true;
+            } else if (args.containsKey("piko_pref_add_emoji")) {
+                isFontImport = true;
+                isEmojiFontImport = true;
             }
         }
         if (savedInstanceState == null) {
-            if (destinationFile != null || isFontImport || isTabPillImageImport) {
+            if (destinationFile != null || isSettingsImport || isFontImport) {
                 // An imported file can turn Inbox lock off, so it has to be confirmed first while the lock is up.
-                if (args != null && args.containsKey("piko_import_pref") && getActivity() != null) {
+                if (isSettingsImport && getActivity() != null) {
                     InboxLock.confirmIfLocked(getActivity(), this::requestFileForRestore, this::finishHost);
                 } else {
                     requestFileForRestore();
@@ -109,7 +106,7 @@ public class RestorePrefFragment extends Fragment {
         try {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType(isTabPillImageImport ? "image/*" : "*/*");
+            intent.setType("*/*");
             if (isFontImport) {
                 intent.putExtra(Intent.EXTRA_MIME_TYPES, FONT_MIME_TYPES);
             }
@@ -124,12 +121,13 @@ public class RestorePrefFragment extends Fragment {
     }
 
     /**
-     * Imports a picked font through {@link FontStorage}, off the main thread: a font can be several
+     * Imports a picked font off the main thread: a font can be several
      * megabytes and often comes from a cloud-backed provider, which could otherwise cause an ANR.
      */
     private void receiveFont(Context ctx, Uri uri) {
         new Thread(() -> {
-            FontStorage.ImportResult result = FontStorage.importFrom(ctx, uri);
+            FontStorage.ImportResult result = isEmojiFontImport
+                    ? EmojiFontStorage.importFrom(ctx, uri) : FontStorage.importFrom(ctx, uri);
 
             mainHandler.post(() -> {
                 switch (result) {
@@ -151,42 +149,14 @@ public class RestorePrefFragment extends Fragment {
         }).start();
     }
 
-    /**
-     * Imports the picked picture for the selected tab of the floating bar through {@link SelectedTabPill}, off the
-     * main thread: a picture can be large and often comes from a cloud-backed provider.
-     */
-    private void receiveTabPillImage(Context ctx, Uri uri) {
-        new Thread(() -> {
-            SelectedTabPill.ImportResult result = SelectedTabPill.importFrom(ctx, uri);
-
-            mainHandler.post(() -> {
-                switch (result) {
-                    case ADDED:
-                        toast(str("piko_tab_pill_pick_image_success"));
-                        FloatingNavSizePreference.refreshPreview();
-                        break;
-                    case NOT_AN_IMAGE:
-                        toast(str("piko_tab_pill_pick_image_invalid"));
-                        break;
-                    case TOO_LARGE:
-                        toast(str("piko_tab_pill_pick_image_too_large"));
-                        break;
-                    default:
-                        toast(str("piko_tab_pill_pick_image_fail"));
-                        break;
-                }
-                finishHost();
-            });
-        }).start();
-    }
-
     private void receiveFileForRestore(Context ctx, Uri uri) {
-        File tempFile = new File(destinationFile.getPath() + ".tmp");
+        File tempFile = null;
         try {
-            File parent = destinationFile.getParentFile();
+            File parent = isSettingsImport ? ctx.getCacheDir() : destinationFile.getParentFile();
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
             }
+            tempFile = File.createTempFile("piko-import-", ".tmp", parent);
             long total = 0;
             try (InputStream in = ctx.getContentResolver().openInputStream(uri);
                  FileOutputStream out = new FileOutputStream(tempFile)) {
@@ -200,33 +170,26 @@ public class RestorePrefFragment extends Fragment {
                 }
             }
 
-            // Don't touch the current file unless the whole picked file is what we restore.
-            if (!isValidRestoreFile(tempFile)) {
-                tempFile.delete();
-                toast(str("piko_import_fail"));
-                return;
-            }
-            if (!tempFile.renameTo(destinationFile)) {
+            if (isSettingsImport) {
+                try (InputStream in = new FileInputStream(tempFile)) {
+                    SettingsBackup.restore(ctx, in);
+                }
+            } else if (!isValidRestoreFile(tempFile) || !tempFile.renameTo(destinationFile)) {
                 throw new IOException("Could not replace " + destinationFile);
             }
-
-            toast(str("piko_import_success"));
-            Utils.restartApp(ctx);
-
         } catch (Exception e) {
-            tempFile.delete();
             toast(str("piko_import_fail"));
             Logger.printException(() -> "import failure", e);
+            return;
+        } finally {
+            if (tempFile != null) tempFile.delete();
         }
+        toast(str("piko_import_success"));
+        InstaUtils.restartApp(ctx);
     }
 
     private boolean isValidRestoreFile(File file) {
         try {
-            if (destinationFile.getName().endsWith(".xml")) {
-                try (InputStream in = new FileInputStream(file)) {
-                    return isValidPreferences(in);
-                }
-            }
             byte[] bytes = new byte[(int) file.length()];
             try (InputStream in = new FileInputStream(file)) {
                 int offset = 0;
@@ -253,63 +216,6 @@ public class RestorePrefFragment extends Fragment {
         }
     }
 
-    /** Checks the whole SharedPreferences document: every entry, its type and its value. */
-    private static boolean isValidPreferences(InputStream in) throws Exception {
-        XmlPullParser parser = Xml.newPullParser();
-        parser.setInput(in, null);
-        Set<String> names = new HashSet<>();
-        String setName = null;
-        boolean sawRoot = false;
-        int depth = 0;
-        boolean inPrimitive = false;
-        for (int event = parser.getEventType(); event != XmlPullParser.END_DOCUMENT; event = parser.next()) {
-            if (event == XmlPullParser.END_TAG) {
-                if (depth == 2) inPrimitive = false;
-                depth--;
-                continue;
-            }
-            // Android's reader throws on any text inside a primitive entry.
-            if (event == XmlPullParser.TEXT && inPrimitive) return false;
-            if (event != XmlPullParser.START_TAG) continue;
-            depth++;
-            String tag = parser.getName();
-            if (depth == 1) {
-                if (sawRoot || !"map".equals(tag)) return false;
-                sawRoot = true;
-            } else if (depth == 2) {
-                String name = parser.getAttributeValue(null, "name");
-                if (name == null || name.isEmpty() || !names.add(name)) return false;
-                String value = parser.getAttributeValue(null, "value");
-                setName = null;
-                switch (tag) {
-                    case "boolean":
-                        if (!"true".equals(value) && !"false".equals(value)) return false;
-                        break;
-                    case "int":
-                        Integer.parseInt(value);
-                        break;
-                    case "long":
-                        Long.parseLong(value);
-                        break;
-                    case "float":
-                        if (!Float.isFinite(Float.parseFloat(value))) return false;
-                        break;
-                    case "string":
-                        break;
-                    case "set":
-                        setName = name;
-                        break;
-                    default:
-                        return false;
-                }
-                inPrimitive = !"string".equals(tag) && !"set".equals(tag);
-            } else if (depth != 3 || setName == null || !"string".equals(tag)) {
-                return false;
-            }
-        }
-        return sawRoot && depth == 0;
-    }
-
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent intent) {
         super.onActivityResult(requestCode, resultCode, intent);
@@ -327,10 +233,6 @@ public class RestorePrefFragment extends Fragment {
             } else if (isFontImport) {
                 // Finishes itself once the font is imported off the main thread.
                 receiveFont(ctx, uri);
-                return;
-            } else if (isTabPillImageImport) {
-                // Finishes itself once the picture is imported off the main thread.
-                receiveTabPillImage(ctx, uri);
                 return;
             } else {
                 receiveFileForRestore(ctx, uri);

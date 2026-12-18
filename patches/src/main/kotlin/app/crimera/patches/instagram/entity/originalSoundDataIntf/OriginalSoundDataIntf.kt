@@ -6,20 +6,21 @@
 
 package app.crimera.patches.instagram.entity.originalSoundDataIntf
 
-import app.crimera.patches.instagram.utils.methodReference
 import app.crimera.utils.changeFirstString
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.patch
 
 val originalSoundDataIntfEntity =
-    bytecodePatch(
+    patch(
         description = "This patch is used for decoding obfuscated code of Original sound data interface",
     ) {
         execute {
             OriginalSoundMapperFingerprint.instructionMatches.let {
                 GetAudioIdExtension.changeFirstString(it[1].methodReference.name)
-                GetUserDataExtension.changeFirstString(it[3].methodReference.name)
-                GetAudioNameExtension.changeFirstString(it[6].methodReference.name)
-                GetAudioUrlExtension.changeFirstString(it[8].methodReference.name)
+                GetAudioDashManifestExtension.changeFirstString(it[3].methodReference.name)
+                GetDurationExtension.changeFirstString(it[5].methodReference.name)
+                GetUserDataExtension.changeFirstString(it[7].methodReference.name)
+                GetAudioNameExtension.changeFirstString(it[10].methodReference.name)
+                GetAudioUrlExtension.changeFirstString(it[12].methodReference.name)
             }
         }
     }

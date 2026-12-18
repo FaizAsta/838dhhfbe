@@ -8,7 +8,6 @@ package app.crimera.patches.instagram.misc.directMessage.makeEphemeralPermanent
 
 import app.crimera.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.crimera.patches.instagram.entity.directItem.directItemEntity
-import app.crimera.patches.instagram.entity.messageInfoEntity.messageInfoEntity
 import app.crimera.patches.instagram.entity.userdata.userDataEntity
 import app.crimera.patches.instagram.misc.directMessage.saveAllMessages.saveAllMessagesPatch
 import app.crimera.patches.instagram.misc.settings.settingsPatch
@@ -16,25 +15,20 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
-import app.crimera.patches.instagram.utils.fieldReference
-import app.crimera.patches.instagram.utils.methodReference
 import app.crimera.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.opcode
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -80,13 +74,13 @@ private object VisualMessageBindFingerprint : Fingerprint(
 
 @Suppress("unused")
 val makeEphemeralPermanentPatch =
-    bytecodePatch(
+    patch(
         name = "Make ephemeral media permanent",
         description = "Changes unexpired view once, view twice media to permanent view.",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch, messageInfoEntity, saveAllMessagesPatch, directItemEntity, userDataEntity)
+        dependsOn(settingsPatch, saveAllMessagesPatch, directItemEntity, userDataEntity)
         execute {
 
             suppressEphemeralMediaReceipts()
@@ -102,17 +96,17 @@ val makeEphemeralPermanentPatch =
                 val ephemeralMediaRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
                 val (registerA, registerB) = ifEq.instruction.registersUsed
 
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     ifEq.index,
                     """
                     if-ne v$registerA, v$registerB, :piko
-                    
+
                     iget-object v0, v$ephemeralMediaRegister, $expireAtField
                     iget-object v1, v$ephemeralMediaRegister, $viewModeField
-                    
+
                     invoke-static {v0, v1, p1}, $EXTENSION->makeEphemeralMediaPermanent(Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/String;
-                    move-result-object v1                        
-                    
+                    move-result-object v1
+
                     iput-object v1, v$ephemeralMediaRegister, $viewModeField
                     return-object v$ephemeralMediaRegister
                     """.trimIndent(),
@@ -133,7 +127,6 @@ val makeEphemeralPermanentPatch =
         }
     }
 
-context(_: BytecodePatchContext)
 private fun markServerResponseParsers(parserType: String) {
     val match = Fingerprint(
         filters = listOf(
@@ -172,7 +165,6 @@ private fun ephemeralMediaReceiptProducerFingerprint(eventType: String) = Finger
     ),
 )
 
-context(patchContext: BytecodePatchContext)
 private fun suppressEphemeralMediaReceipts() {
     val eventType = EphemeralMediaSeenReceiptFingerprint.instructionMatches.first().typeReference
     val producerMatch = ephemeralMediaReceiptProducerFingerprint(eventType).match()
@@ -203,31 +195,25 @@ private fun suppressEphemeralMediaReceipts() {
         returnType = "Z",
         parameters = listOf(USER_MODEL_CLASS_NAME),
     ).method
-    val unreadRegister = unseen.getFreeRegisterProvider(index = 0, numberOfFreeRegistersNeeded = 1).getFreeRegister()
-    unseen.addInstructionsWithLabels(
+    unseen.addInstructions(
         0,
         """
         invoke-static {p0, p1}, $EXTENSION->wasEphemeralMediaViewed(Ljava/lang/Object;Ljava/lang/Object;)Z
-        move-result v$unreadRegister
-        if-eqz v$unreadRegister, :piko_native_unread
-        const/4 v$unreadRegister, 0x0
-        return v$unreadRegister
+        move-result t0
+        if-eqz t0, :piko_native_unread
+        const/4 t0, 0x0
+        return t0
         """.trimIndent(),
         ExternalLabel("piko_native_unread", unseen.getInstruction(0)),
     )
 
-    val register = producer.getFreeRegisterProvider(
-        index = index,
-        numberOfFreeRegistersNeeded = 1,
-        *intArrayOf(itemRegister, sessionRegister),
-    ).getFreeRegister()
     // Stop before enqueueing: returning from the network handler would leave its queued task unfinished.
-    producer.addInstructionsWithLabels(
+    producer.addInstructions(
         index,
         """
         invoke-static {v$sessionRegister, v$itemRegister}, $EXTENSION->shouldSuppressEphemeralMediaReceipt(${USER_SESSION_CLASS}Ljava/lang/Object;)Z
-        move-result v$register
-        if-eqz v$register, :piko_send_receipt
+        move-result t0
+        if-eqz t0, :piko_send_receipt
         return-void
         """.trimIndent(),
         ExternalLabel("piko_send_receipt", producer.getInstruction(index)),

@@ -14,8 +14,6 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
-import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
-import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.preference.Helper;
 
 public class SwitchPref extends SwitchPreference {
@@ -51,33 +49,9 @@ public class SwitchPref extends SwitchPreference {
         setOnPreferenceChangeListener(new OnPreferenceChangeListener() {
             @Override
             public boolean onPreferenceChange(Preference preference, Object newValue) {
-                if (needsHomeLongPressWarning(preference, newValue)) {
-                    // Same warning as the action bar lists: the change would leave no visible way into Piko settings.
-                    NavigationSettingsAccessWarning.show(getContext(), () -> {
-                        if (!helper.setValue(preference, newValue)) return false;
-                        setChecked((Boolean) newValue);
-                        return true;
-                    });
-                    return false;
-                }
                 return helper.setValue(preference,newValue);
             }
         });
-    }
-
-    private static boolean needsHomeLongPressWarning(Preference preference, Object newValue) {
-        if (!Settings.HOME_LONG_PRESS_PIKO_SETTINGS.key.equals(preference.getKey())
-                || !(newValue instanceof Boolean)) {
-            return false;
-        }
-        try {
-            return !NavigationSettingsAccessPolicy.hasDirectAccessAfterHomeLongPressChange(
-                    NavigationBarPatch.loadConfig().visible(),
-                    (Boolean) newValue
-            );
-        } catch (Throwable ignored) {
-            return true;
-        }
     }
 
     public void setSwitchInteractionEnabled(boolean enabled) {

@@ -41,9 +41,7 @@ public class UserProfileButton {
             ProfileInfo profileInfo = new ProfileInfo(object);
             Boolean isSelfProfile = profileInfo.isSelfProfile();
 
-            // With "open Piko settings by long-pressing Home" on, no Piko settings button is shown anywhere.
-            boolean showSettings = !isSettingsInActionBar && isSelfProfile
-                    && !Pref.homeLongPressPikoSettings();
+            boolean showSettings = !isSettingsInActionBar && isSelfProfile;
             boolean showProfileOptions = !userProfileABPref.contains(Constants.AB_PROFILE_INFO_ICON)
                     && Pref.isMoreOptionsOnProfilePatched();
 

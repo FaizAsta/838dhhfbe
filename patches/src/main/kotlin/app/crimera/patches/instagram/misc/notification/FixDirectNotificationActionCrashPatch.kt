@@ -13,7 +13,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
@@ -21,6 +21,7 @@ import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val REMIND_ME_ACTION = "direct_remind_me"
 
@@ -43,12 +44,18 @@ private object DirectNotificationBuilderFingerprint : Fingerprint(
 
 @Suppress("unused")
 val fixDirectNotificationActionCrashPatch =
-    bytecodePatch(
+    patch(
         description = "Skips the remind me action of a message notification instead of crashing when its link has no \"x\" parameter.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
+            // 456 removed the remind-me action from the notification builder.
+            val builder = Fingerprint(filters = listOf(string("notification_builder_start"))).originalMethod
+            val hasRemindMeAction = builder.implementation!!.instructions.any {
+                ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == REMIND_ME_ACTION
+            }
+            if (!hasRemindMeAction) return@execute
             val match = DirectNotificationBuilderFingerprint.match()
             match.method.apply {
                 val implementation = implementation!!

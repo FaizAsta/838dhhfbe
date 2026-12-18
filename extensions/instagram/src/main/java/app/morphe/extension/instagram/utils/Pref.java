@@ -14,15 +14,16 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.view.View;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.Logger;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.StringSetting;
 
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import static app.morphe.extension.instagram.settings.RestartPolicy.NOT_REQUIRED;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
-import app.morphe.extension.instagram.patches.navigation.FloatingNavSize;
 import app.morphe.extension.instagram.patches.download.ReelDownload;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
@@ -46,7 +47,13 @@ public class Pref {
     public static boolean clearAllPreferences() {
         // Resetting settings would silently drop an active Focus Lock.
         if (FocusLock.isActive()) return false;
-        return SharedPref.clearAll();
+        try {
+            SettingsBackup.reset(Utils.getContext());
+            return true;
+        } catch (Exception e) {
+            Logger.printException(() -> "Could not reset Piko settings", e);
+            return false;
+        }
     }
     
     public static boolean pikoDebug() {
@@ -58,10 +65,6 @@ public class Pref {
     }
     public static boolean setFirstTimePiko(boolean bool) {
         return SharedPref.setBooleanPref(Settings.FIRST_TIME_PIKO.key,bool);
-    }
-
-    public static boolean unlockPlusBenefits() {
-        return SharedPref.getBooleanPref(Settings.UNLOCK_PLUS_BENEFITS);
     }
 
     public static boolean disableAds() {
@@ -101,11 +104,17 @@ public class Pref {
     }
 
     public static boolean viewStoriesAnonymously() {
-        return (SharedPref.getBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY) && SettingsStatus.viewStoriesAnonymously) || Pref.getTurnOnAllGhostModes();
+        return SettingsStatus.viewStoriesAnonymously
+                && (SharedPref.getBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY) || getTurnOnAllGhostModes());
     }
 
     public static boolean viewLiveAnonymously() {
-        return (SharedPref.getBooleanPref(Settings.VIEW_LIVE_ANONYMOUSLY) && SettingsStatus.viewLiveAnonymously) || Pref.getTurnOnAllGhostModes();
+        return SettingsStatus.viewLiveAnonymously
+                && (SharedPref.getBooleanPref(Settings.VIEW_LIVE_ANONYMOUSLY) || getTurnOnAllGhostModes());
+    }
+
+    public static boolean pauseReelsWatchHistory() {
+        return SharedPref.getBooleanPref(Settings.PAUSE_REELS_WATCH_HISTORY) || getTurnOnAllGhostModes();
     }
 
     public static boolean disableScreenshotDetection() {
@@ -153,9 +162,8 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.DISABLE_VIDEO_AUTOPLAY);
     }
 
-    public
-    static boolean disableStories() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_STORIES);
+    public static boolean disableStories() {
+        return lockable(Settings.DISABLE_STORIES);
     }
 
     public static boolean disableHighlights() {
@@ -163,7 +171,11 @@ public class Pref {
     }
 
     public static boolean disableExplore() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_EXPLORE);
+        return SettingsStatus.disableExplore && lockable(Settings.DISABLE_EXPLORE);
+    }
+
+    public static boolean disableExplorePath(String path) {
+        return "discover/topical_explore/".equals(path) && disableExplore();
     }
 
     public static boolean disableComments() {
@@ -270,48 +282,56 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.DISABLE_DISAPPEARING_MESSAGES_GESTURE) && SettingsStatus.disableDisappearingMessagesGesture;
     }
 
+    public static boolean sendKeyboardGifs() {
+        return SharedPref.getBooleanPref(Settings.SEND_KEYBOARD_GIFS) && SettingsStatus.sendKeyboardGifs;
+    }
+
     public static boolean makeEphemeralMediaPermanent() {
         return SharedPref.getBooleanPref(Settings.UNLIMITED_REPLAYS) && SettingsStatus.unlimitedReplaysOnEphemeralMedia;
     }
 
-    public static boolean hideLikes() {
-        return SharedPref.getBooleanPref(Settings.HIDE_LIKES) && SettingsStatus.hideLikes;
+    public static boolean hideFeedLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("posts");
     }
 
-    public static boolean showLikeButton(boolean visible) {
-        return visible && !hideLikes();
+    public static boolean hideReelLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
-    public static void hideLikeView(View view) {
-        if (hideLikes()) view.setVisibility(View.GONE);
+    private static boolean hideStoryLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("stories");
     }
 
-    public static boolean hideShareButton() {
-        return SharedPref.getBooleanPref(Settings.HIDE_SHARE_BUTTON) && SettingsStatus.hideShareButton;
+    public static boolean showStoryLikeButton(boolean visible) {
+        return visible && !hideStoryLikes();
     }
 
-    /** The surfaces the save button is hidden on; "posts" / "reels" (hide_save_button_surfaces). */
-    public static Set<String> hideSaveButtonSurfaces() {
-        Set<String> surfaces = SharedPref.getSetPref(Settings.HIDE_SAVE_BUTTON_SURFACES);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
-        if (preferences == null || preferences.contains(Settings.HIDE_SAVE_BUTTON_SURFACES.key)) return surfaces;
-        if (SharedPref.getBooleanPref(Settings.HIDE_SAVE_BUTTONS_LEGACY)) {
-            surfaces = new HashSet<>(surfaces);
-            surfaces.add("posts");
-            surfaces.add("reels");
-            SharedPref.setSetPref(Settings.HIDE_SAVE_BUTTON_SURFACES.key, surfaces);
-        }
-        return surfaces;
+    public static void hideStoryLikeContainer(View container) {
+        if (hideStoryLikes()) container.setVisibility(View.GONE);
+    }
+
+    public static void hideFeedLikeView(View view) {
+        if (hideFeedLikes()) view.setVisibility(View.GONE);
+    }
+
+    public static boolean hideFeedShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("posts");
+    }
+
+    public static boolean hideReelShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("reels");
+    }
+
+    public static boolean hideStoryShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("stories");
     }
 
     public static boolean hideSaveButtons() {
-        return hideSaveButtonSurfaces().contains("posts") && SettingsStatus.hideSaveButtons;
+        return SettingsStatus.hideSaveButtons && Settings.HIDE_SAVE_BUTTON_SURFACES.selectedLocations().contains("posts");
     }
 
     public static boolean hideSaveButtonReels() {
-        return hideSaveButtonSurfaces().contains("reels") && SettingsStatus.hideSaveButtons;
+        return SettingsStatus.hideSaveButtons && Settings.HIDE_SAVE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
     public static boolean showSaveButton(boolean original) {
@@ -327,8 +347,18 @@ public class Pref {
         return original && !hideSaveButtonReels();
     }
 
-    public static boolean hideReshareButton() {
-        return SharedPref.getBooleanPref(Settings.HIDE_RESHARE_BUTTON) && SettingsStatus.hideReshareButton;
+    public static boolean hideFeedReshareButton() {
+        return SettingsStatus.hideReshareButton && Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations().contains("posts");
+    }
+
+    public static boolean hideReelReshareButton() {
+        return SettingsStatus.hideReshareButton && Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations().contains("reels");
+    }
+
+    public static boolean hideReshareOnAllSurfaces() {
+        if (!SettingsStatus.hideReshareButton) return false;
+        Set<String> locations = Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations();
+        return locations.contains("posts") && locations.contains("reels");
     }
 
     public static boolean hideGroupCreationOnSharesheet() {
@@ -340,46 +370,14 @@ public class Pref {
         return original && !hide;
     }
 
-    /** Set for one Home long press fired by the Piko menu's "Developer options" card. */
-    private static volatile boolean forceDeveloperOptions = false;
-
-    public static void setForceDeveloperOptions(boolean force) {
-        forceDeveloperOptions = force;
-    }
-
-    public static boolean isForceDeveloperOptions() {
-        return forceDeveloperOptions;
-    }
-
     public static boolean enableDevOptions() {
-        // Opened on purpose from the Piko menu: always allowed, whatever Home long press is set to.
-        if (forceDeveloperOptions) {
-            forceDeveloperOptions = false;
-            return true;
-        }
-        // Long-pressing Home can only do one thing: when it opens Piko settings it must not open developer options.
-        return SharedPref.getBooleanPref(Settings.DEVELOPER_OPTIONS) && !homeLongPressPikoSettings();
-    }
-    /** True when Piko settings are opened by long-pressing Home and every Piko settings button is hidden. */
-    public static boolean homeLongPressPikoSettings() {
-        return SharedPref.getBooleanPref(Settings.HOME_LONG_PRESS_PIKO_SETTINGS);
+        return SharedPref.getBooleanPref(Settings.DEVELOPER_OPTIONS);
     }
     public static boolean directlyOpenMetaConfig() {
         return SharedPref.getBooleanPref(Settings.DIRECTLY_OPEN_METACONFIG);
     }
-    public static boolean enableEmployeeOptions() {
-        return SharedPref.getBooleanPref(Settings.ENABLE_EMP_OPTIONS);
-    }
-    public static boolean allowUserNetworkCertificate() {
-        return SharedPref.getBooleanPref(Settings.ALLOW_USER_NETWORK_CERTIFICATE);
-    }
-
-    public static boolean disableAnalytics() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_ANALYTICS);
-    }
-
     public static boolean disableDiscoverPeople() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_DISCOVER_PEOPLE);
+        return SharedPref.getBooleanPref(Settings.hideSuggestedAccounts());
     }
 
     public static boolean followBackIndicator() {
@@ -395,6 +393,10 @@ public class Pref {
 
     public static boolean disableStoryFlipping() {
         return SharedPref.getBooleanPref(Settings.DISABLE_STORY_FLIPPING);
+    }
+
+    public static boolean disableStorySwipeUpReply() {
+        return SharedPref.getBooleanPref(Settings.DISABLE_STORY_SWIPE_UP_REPLY);
     }
 
     public static boolean loopStory() {
@@ -453,139 +455,6 @@ public class Pref {
 
     public static String downloadFileNameTemplate() {
         return removeLineBreaks(SharedPref.getStringPref(Settings.DOWNLOAD_FILE_NAME_TEMPLATE));
-    }
-
-    public static boolean floatingNavBar() {
-        return SharedPref.getBooleanPref(Settings.FLOATING_NAV_BAR);
-    }
-
-    public static boolean nativeFloatingNav() {
-        return SharedPref.getBooleanPref(Settings.NATIVE_FLOATING_NAV);
-    }
-
-    /**
-     * Reels fill the whole screen: under the status bar at the top (Instagram's own flags, see HookFlags) and, with
-     * Instagram's own floating bar on, down behind that bar with no old frame around it (see BarFrameRemover).
-     */
-    public static boolean reelsEdgeToEdge() {
-        return SharedPref.getBooleanPref(Settings.REELS_EDGE_TO_EDGE);
-    }
-
-    public static boolean nativeFloatingNavBlur() {
-        return SharedPref.getBooleanPref(Settings.NATIVE_FLOATING_NAV_BLUR);
-    }
-
-    /** Strength of the blur behind Instagram's own floating bar, 0 to 100 (0 = no blur). */
-    public static int nativeFloatingNavBlurLevel() {
-        return percent(SharedPref.getStringPref(Settings.NATIVE_FLOATING_NAV_BLUR_LEVEL), 50);
-    }
-
-    /** How see-through the glass of Instagram's own floating bar is, 0 to 100 (0 = solid). */
-    public static int nativeFloatingNavTransparency() {
-        return percent(SharedPref.getStringPref(Settings.NATIVE_FLOATING_NAV_TRANSPARENCY), 50);
-    }
-
-    /** The liquid glass look (a rim that bends the page) is on for Instagram's own floating bar. */
-    public static boolean nativeFloatingNavLiquid() {
-        return SharedPref.getBooleanPref(Settings.NATIVE_FLOATING_NAV_LIQUID);
-    }
-
-    /** How strongly the rim of the liquid glass bends the page, 0 to 100. */
-    public static int nativeFloatingNavRefraction() {
-        return percent(SharedPref.getStringPref(Settings.NATIVE_FLOATING_NAV_REFRACTION), 60);
-    }
-
-    /** One of the liquid glass sliders (see LiquidGlassLook), a whole percent. */
-    public static int liquidPercent(app.morphe.extension.instagram.settings.StringSetting setting, int fallback) {
-        return percent(SharedPref.getStringPref(setting), fallback);
-    }
-
-    public static boolean setLiquidPercent(app.morphe.extension.instagram.settings.StringSetting setting, int percent) {
-        return SharedPref.setStringPref(setting.key, String.valueOf(Math.max(0, Math.min(100, percent))));
-    }
-
-    /** Bevel mode: the liquid glass is a dome (a magnifier) instead of the biconvex pill. */
-    public static boolean nativeFloatingNavDome() {
-        return SharedPref.getBooleanPref(Settings.NATIVE_FLOATING_NAV_DOME);
-    }
-
-    public static boolean setNativeFloatingNavRefraction(int percent) {
-        return SharedPref.setStringPref(Settings.NATIVE_FLOATING_NAV_REFRACTION.key,
-                String.valueOf(Math.max(0, Math.min(100, percent))));
-    }
-
-    public static boolean setNativeFloatingNavBlurLevel(int percent) {
-        return SharedPref.setStringPref(Settings.NATIVE_FLOATING_NAV_BLUR_LEVEL.key,
-                String.valueOf(Math.max(0, Math.min(100, percent))));
-    }
-
-    public static boolean setNativeFloatingNavTransparency(int percent) {
-        return SharedPref.setStringPref(Settings.NATIVE_FLOATING_NAV_TRANSPARENCY.key,
-                String.valueOf(Math.max(0, Math.min(100, percent))));
-    }
-
-    private static int percent(String stored, int fallback) {
-        if (stored == null) return fallback;
-        try {
-            return Math.max(0, Math.min(100, Integer.parseInt(stored.trim())));
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
-    }
-
-    public static boolean hideGestureLine() {
-        return SharedPref.getBooleanPref(Settings.HIDE_GESTURE_LINE);
-    }
-
-    public static boolean removeSelectedTabPill() {
-        return SharedPref.getBooleanPref(Settings.REMOVE_SELECTED_TAB_PILL);
-    }
-
-    /** The highlight behind the selected tab of the floating navigation bar is drawn from the user's picture. */
-    public static boolean customTabPill() {
-        return SharedPref.getBooleanPref(Settings.CUSTOM_TAB_PILL);
-    }
-
-    /** The highlight can be pressed and held, moved to another tab and let go there to open that tab. */
-    public static boolean tabPillDrag() {
-        return SharedPref.getBooleanPref(Settings.CUSTOM_TAB_PILL_DRAG);
-    }
-
-    public static boolean reelsAmbient() {
-        return SharedPref.getBooleanPref(Settings.REELS_AMBIENT);
-    }
-
-    /** Distance of the floating bar from each side of the screen, in dp (a larger value is a narrower pill). */
-    public static int floatingNavSideDp() {
-        return FloatingNavSize.clampSide(FloatingNavSize.parse(
-                SharedPref.getStringPref(Settings.FLOATING_NAV_SIDE_DP), FloatingNavSize.SIDE_DEFAULT_DP));
-    }
-
-    /** Air above and below the floating bar's pill, in dp (a larger value is a lower pill). */
-    public static int floatingNavGapDp() {
-        return FloatingNavSize.clampGap(FloatingNavSize.parse(
-                SharedPref.getStringPref(Settings.FLOATING_NAV_GAP_DP), FloatingNavSize.GAP_DEFAULT_DP));
-    }
-
-    /** Distance between the bottom of the screen and the floating bar, in dp (a larger value floats higher). */
-    public static int floatingNavBottomDp() {
-        return FloatingNavSize.clampBottom(FloatingNavSize.parse(
-                SharedPref.getStringPref(Settings.FLOATING_NAV_BOTTOM_DP), FloatingNavSize.BOTTOM_DEFAULT_DP));
-    }
-
-    public static boolean setFloatingNavBottomDp(int dp) {
-        return SharedPref.setStringPref(Settings.FLOATING_NAV_BOTTOM_DP.key,
-                String.valueOf(FloatingNavSize.clampBottom(dp)));
-    }
-
-    public static boolean setFloatingNavSideDp(int dp) {
-        return SharedPref.setStringPref(Settings.FLOATING_NAV_SIDE_DP.key,
-                String.valueOf(FloatingNavSize.clampSide(dp)));
-    }
-
-    public static boolean setFloatingNavGapDp(int dp) {
-        return SharedPref.setStringPref(Settings.FLOATING_NAV_GAP_DP.key,
-                String.valueOf(FloatingNavSize.clampGap(dp)));
     }
 
     public static boolean hideNavigationFeed() {
@@ -649,15 +518,31 @@ public class Pref {
     }
 
     public static float customiseStoryRingSize() {
+        float size = parseStoryRingSize(SharedPref.getStringPref(Settings.CUSTOMISE_STORY_RING_SIZE));
+        return size >= 1 ? size : Float.parseFloat(Settings.CUSTOMISE_STORY_RING_SIZE.defaultValue);
+    }
+
+    public static float parseStoryRingSize(String value) {
+        if (value == null) return 0;
         try {
-            return Float.parseFloat(SharedPref.getStringPref(Settings.CUSTOMISE_STORY_RING_SIZE));
-        } catch (Exception ex) {
-            return 100.0f;
+            float size = Float.parseFloat(value);
+            return Float.isFinite(size) && size >= 1 ? size : 0;
+        } catch (NumberFormatException ex) {
+            return 0;
         }
     }
 
-    public static boolean disableDoubleTapLike() {
-        return lockable(Settings.DISABLE_DOUBLE_TAP_LIKE);
+    public static boolean disableDoubleTapPost() {
+        return lockable(Settings.DISABLE_DOUBLE_TAP_LIKE_POST);
+    }
+    public static boolean disableDoubleTapReel() {
+        return lockable(Settings.DISABLE_DOUBLE_TAP_LIKE_REEL);
+    }
+    public static boolean disableDoubleTapComment() {
+        return lockable(Settings.DISABLE_DOUBLE_TAP_LIKE_COMMENT);
+    }
+    public static boolean disableDoubleTapMessage() {
+        return lockable(Settings.DISABLE_DOUBLE_TAP_LIKE_MESSAGE);
     }
     public static boolean moreOptionsOnPost() {
         return SharedPref.getBooleanPref(Settings.ENABLE_MORE_OPTIONS_ON_POST) && SettingsStatus.moreOptionsOnPost;
@@ -748,12 +633,17 @@ public class Pref {
         return SharedPref.getSetPref(Settings.FILTER_STORY_BY_USER_TYPE);
     }
 
-    public static Integer filterStoryByMinStoryItems() {
-        return Integer.valueOf(SharedPref.getStringPref(Settings.FILTER_STORY_MIN_STORY_ITEMS));
+    public static int parseStoryItemCount(String value, int fallback) {
+        try {
+            int count = Integer.parseInt(value);
+            return count > 0 ? count : fallback;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
-    public static Integer filterStoryByMaxStoryItems() {
-        return Integer.valueOf(SharedPref.getStringPref(Settings.FILTER_STORY_MAX_STORY_ITEMS));
+    public static int storyItemCount(StringSetting setting) {
+        return parseStoryItemCount(SharedPref.getStringPref(setting), Integer.parseInt(setting.defaultValue));
     }
 
     public static boolean inboxLock() {
@@ -772,11 +662,4 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDDEN_CHATS_MUTE);
     }
 
-    public static int hiddenChatsTaps() {
-        try {
-            return Integer.parseInt(SharedPref.getStringPref(Settings.HIDDEN_CHATS_TAPS));
-        } catch (NumberFormatException e) {
-            return 3;
-        }
-    }
 }
